@@ -1,72 +1,290 @@
 /* ─────────────────────────────────────────────
    view/style.css
-   화면 배치와 꾸미기
+   화면 배치 (기본 레이아웃 4열 V-34) + 임시 테마 (시각 가지 시안 layout-mockup-v34의 색 · 글꼴)
+   ※ 확정된 것은 "구조"뿐. 색 · 글꼴 · 그림(V-35~38)은 후보 → sjlee 디자인이 나오면
+     아래 :root 색 이름표와 글꼴 두 줄만 바꾸면 전체가 바뀐다
    ───────────────────────────────────────────── */
 
-/* 기본 여백 제거, 글꼴 지정 */
-html, body { margin: 0; height: 100%; font-family: 'Malgun Gothic', system-ui, sans-serif; }
-
-/* 전체 화면: 왼쪽 지도 + 오른쪽 패널 */
-#app { display: flex; height: 100vh; }
-
-/* 지도: 남는 공간 모두 차지 */
-#map { flex: 1; }
-
-/* 패널: 고정 폭, 내용이 길면 스크롤 */
-#panel { width: 340px; padding: 16px; overflow-y: auto; background: #fafafa; border-left: 1px solid #ddd; box-sizing: border-box; }
-
-/* 제목 크기 */
-#panel h1 { font-size: 18px; margin: 0 0 6px; }
-#panel h2 { font-size: 15px; margin: 18px 0 8px; }
-
-/* 안내 문구: 회색 작은 글씨 */
-.hint { color: #666; font-size: 13px; margin: 0 0 12px; }
-
-/* 지표 한 줄: 이름 | 막대 | 숫자 */
-.stat { display: grid; grid-template-columns: 80px 1fr 32px; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
-/* 막대 바탕 */
-.bar { height: 10px; background: #e3e3e3; border-radius: 5px; overflow: hidden; }
-/* 막대 채워진 부분 */
-.bar span { display: block; height: 100%; background: #3d7bd9; transition: width 0.3s; }
-/* 숫자 오른쪽 정렬 */
-.value { text-align: right; }
-
-/* 정책 카드 목록 */
-.cards { display: grid; gap: 8px; }
-/* 정책 카드 하나 */
-.card { text-align: left; padding: 10px; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; }
-/* 카드에 마우스 올렸을 때 */
-.card:hover { border-color: #3d7bd9; background: #f0f6ff; }
-/* 카드 설명: 줄바꿈 후 회색 */
-.card small { display: block; color: #666; margin-top: 4px; }
-
-/* 기록 목록 */
-.log { padding-left: 18px; font-size: 12px; color: #444; }
-.log li { margin-bottom: 6px; }
-
-/* 휴대폰처럼 좁은 화면: 지도 위, 패널 아래로 배치 */
-@media (max-width: 700px) {
-  #app { flex-direction: column; }
-  #map { flex: none; height: 55vh; }
-  #panel { width: 100%; border-left: none; border-top: 1px solid #ddd; }
+/* ── 임시 테마: 색 이름표 (시안 후보값) ── */
+:root {
+  --hanji: #f4efe6;    /* 한지 미색: 바탕 */
+  --hanji2: #eae2d3;   /* 진한 한지: 띠 · 박스 바탕 */
+  --meok: #2b2a27;     /* 먹색: 글자 · 강조 버튼 */
+  --meok2: #6b665d;    /* 옅은 먹: 보조 글자 */
+  --inju: #c8402f;     /* 인주 주홍: 도장 · 민원 · 강조만 (지도 데이터 색으로는 안 씀) */
+  --jok: #2f4a6d;      /* 쪽빛: 사업 */
+  --cheong: #5e9c8f;   /* 청자 청록: 보전 · 관계 */
+  --gold: #c9962b;     /* 금색: 내 영역 · 내 지지율 */
+  --line: #d8cebc;     /* 구분선 */
+  --font-title: 'Noto Serif KR', serif;          /* 제목 글꼴 (조선신명조 자리) */
+  --font-body: 'Noto Sans KR', 'Malgun Gothic', sans-serif; /* 본문 글꼴 (Paperlogy 자리) */
 }
 
-/* 지도 상자: 안에 버튼을 띄우기 위한 기준점 */
-#map { position: relative; }
+/* 기본 */
+html, body { margin: 0; height: 100%; font-family: var(--font-body); color: var(--meok); background: var(--hanji); font-size: 13px; }
+button { font: inherit; color: inherit; }
+.serif { font-family: var(--font-title); font-weight: 700; } /* 제목 글꼴 */
+.inju { color: var(--inju); } /* 주홍 글자 */
+.muted { color: var(--meok2); } /* 옅은 글자 */
+.up { color: #3f7d4f; } .down { color: var(--inju); } /* 오름 · 내림 */
 
-/* 배경 지도 전환 버튼 (지도 오른쪽 위) */
-.basemap-toggle { position: absolute; top: 10px; right: 10px; z-index: 2; padding: 6px 12px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
-.basemap-toggle:hover { background: #f0f6ff; }
+/* ── 전체 격자: 열 = 메뉴 띠 | 왼쪽 | 지도 | 오른쪽, 행 = 위 띠 | 본문 ── */
+#app {
+  display: grid; /* 격자 배치 */
+  grid-template-columns: 40px 260px 1fr; /* 열 너비: 메뉴 띠 · 왼쪽 · 지도 (V-42: 오른쪽 패널은 서랍으로 빠짐) */
+  grid-template-rows: 40px 1fr; /* 행 높이 (시안 위 띠 약 32px) */
+  height: 100vh; /* 화면 높이 꽉 채우기 */
+}
+#topbar { grid-column: 1 / 4; grid-row: 1; } /* 위 띠: 전체 폭 (시안처럼 메뉴 띠 위까지) */
+#menu { grid-column: 1; grid-row: 2; } /* 메뉴 띠 */
+#left { grid-column: 2; grid-row: 2; } /* 왼쪽 패널 */
+#center { grid-column: 3; grid-row: 2; } /* 지도 */
+/* #right(진행 서랍)는 격자 밖에서 지도 위에 겹쳐 뜸 → 아래 "진행 서랍" 참고 */
 
-/* 시도 이름표: 진한 글씨 + 흰 테두리(어떤 색 위에서도 읽히게) */
-.region-label { font-size: 12px; font-weight: 700; color: #222; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; pointer-events: none; white-space: nowrap; }
+/* ── 위 띠 ── */
+#topbar { display: flex; align-items: center; gap: 16px; padding: 0 12px; background: var(--hanji2); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+.top-place { font-size: 15px; } /* 내 지역 이름 */
+.top-stats { display: flex; gap: 16px; flex: 1; }
+.top-stat b { font-weight: 500; }
+.top-date { color: var(--meok2); }
+.next-turn { padding: 4px 14px; border: none; border-radius: 3px; background: var(--meok); color: var(--hanji); cursor: pointer; } /* 먹색 채움 버튼 */
+.next-turn:hover { filter: brightness(1.3); }
 
-/* 주변국 이름표: 크고 옅은 회색 (게임 대상이 아님을 표시) */
-.context-label { font-size: 15px; font-weight: 700; color: #8a8a8a; letter-spacing: 2px; text-shadow: 0 0 3px #fff; pointer-events: none; white-space: nowrap; }
+/* ── 메뉴 띠 ── */
+#menu { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 8px; background: var(--hanji2); border-right: 1px solid var(--line); }
+.menu-btn { width: 28px; height: 28px; border: none; border-radius: 4px; background: transparent; color: var(--meok2); cursor: pointer; font-size: 14px; }
+.menu-btn:hover { background: var(--hanji); color: var(--meok); }
+.menu-btn.active { background: var(--hanji); color: var(--meok); }
 
-/* 위성 지도일 때 이름표: 흰 글씨 + 검은 그림자 (사진 위에서 잘 보이게) */
-#map.satellite .region-label { color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
-#map.satellite .context-label { color: #eee; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+/* ── 왼쪽: 캐릭터 + 결재 안건 ── */
+#left { display: flex; flex-direction: column; overflow-y: auto; border-right: 1px solid var(--line); background: var(--hanji); }
+#character { display: flex; gap: 10px; align-items: center; padding: 10px; border-bottom: 1px solid var(--line); }
+.portrait { width: 44px; height: 44px; flex: none; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; border-radius: 50%; background: var(--hanji2); border: 1.5px solid var(--gold); color: var(--meok); } /* 원형 초상 + 금색 테두리 */
+.char-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.char-info b { font-size: 15px; }
+.char-info small { color: var(--meok2); }
+.gold-bar { display: block; width: 110px; height: 5px; margin-top: 3px; border-radius: 3px; background: #ddd3c1; overflow: hidden; } /* 지지율 막대 바탕 */
+.gold-bar i { display: block; height: 100%; background: var(--gold); } /* 금색 채움 */
+.char-support { font-size: 11px; color: var(--meok2); }
 
-/* 멀리서 볼 때(zoomed-out) 작은 지역(광역시 · 세종) 이름표 숨기기 */
+#decision { display: flex; flex-direction: column; }
+.decision-head { display: flex; justify-content: space-between; padding: 8px 10px 0; border: none; background: none; cursor: pointer; text-align: left; }
+#decision.collapsed .decision-body { display: none; } /* 접히면 내용 숨김 */
+.decision-body { display: flex; flex-direction: column; gap: 8px; padding: 6px 10px 12px; }
+.scene-svg { width: 100%; max-height: 90px; background: #ede6d8; border: 1px solid var(--line); } /* 장면 그림 자리 (넓은 화면에서도 너무 커지지 않게) */
+.decision-title { font-size: 15px; line-height: 1.4; }
+.decision-desc { margin: 0; color: var(--meok2); line-height: 1.55; }
+.tips { display: flex; flex-direction: column; gap: 6px; }
+.tip { display: flex; gap: 6px; align-items: flex-start; padding: 6px; border-radius: 3px; background: var(--hanji2); } /* 측근 말풍선 박스 */
+.tip-face { width: 18px; height: 18px; flex: none; border-radius: 50%; background: var(--meok); } /* 작은 원형 초상 */
+.tip p { margin: 0; line-height: 1.4; }
+.tip p b { display: block; font-weight: 400; color: var(--meok2); font-size: 11px; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice { flex: 1 1 45%; padding: 6px 4px; border: 1px solid var(--meok); border-radius: 3px; background: var(--hanji); cursor: pointer; text-align: center; } /* 먹색 1px 테두리, 채우기 없음 */
+.choice:hover { background: var(--meok); color: var(--hanji); }
+.choice small { display: block; font-size: 10px; color: var(--meok2); }
+.choice:hover small { color: var(--hanji2); }
+.trace { align-self: flex-start; padding: 2px 6px; border: none; background: none; color: var(--meok2); cursor: pointer; font-size: 11px; text-decoration: underline; }
+.hand-hint { margin: 0; padding: 8px; border-radius: 3px; background: var(--hanji2); line-height: 1.6; }
+
+/* ── 가운데: 지도 + 모드 버튼 ── */
+#center { position: relative; display: flex; flex-direction: column; min-width: 0; background: #efe9dd; }
+#map { flex: 1; position: relative; }
+#map.picking .maplibregl-canvas { cursor: crosshair !important; } /* 시설 위치 고르기 모드 */
+#map-modes { position: absolute; left: 50%; bottom: 8px; z-index: 5; transform: translateX(-50%); display: flex; gap: 2px; padding: 2px; border: 1px solid #cfc5b3; border-radius: 3px; background: var(--hanji); } /* 지도 아래 가운데 세그먼트 */
+.mode-btn { padding: 3px 8px; border: none; border-radius: 2px; background: none; cursor: pointer; font-size: 12px; white-space: nowrap; }
+.mode-btn.active { background: var(--meok); color: var(--hanji); } /* 선택 = 먹색 채움 */
+
+/* 지도 위 선택 정보 상자 (왼쪽 위) */
+#selection { position: absolute; left: 50px; top: 10px; z-index: 6; max-width: 340px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--hanji); box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+#selection.hidden { display: none; }
+#selection small { display: block; margin-top: 4px; color: var(--meok2); }
+.sel-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.sel-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.sel-actions button { padding: 3px 8px; border: 1px solid var(--meok); border-radius: 3px; background: var(--hanji); cursor: pointer; font-size: 11px; }
+.sel-actions .place { background: var(--meok); color: var(--hanji); } /* 시설 설치 = 강조 */
+.tag { padding: 0 6px; border-radius: 10px; background: var(--hanji2); color: var(--meok2); font-size: 11px; }
+.tag.warn { background: #ece4f6; color: #6a3fb0; }
+.tag.border { background: #f7e9e3; color: var(--inju); }
+.tag.home { background: #f5e8c8; color: #8a6414; }
+
+/* 알림 (지도 오른쪽 위) */
+#toasts { position: absolute; right: 10px; top: 46px; z-index: 6; display: flex; flex-direction: column; gap: 6px; max-width: 320px; pointer-events: none; }
+.toast { padding: 7px 10px; border-left: 3px solid var(--inju); border-radius: 3px; background: rgba(43,42,39,0.92); color: var(--hanji); font-size: 12px; transition: opacity 0.5s; }
+.toast.hide { opacity: 0; }
+
+/* ── 카드 손패 (지도 아래쪽, 부채꼴) ── */
+#hand { position: absolute; left: 50%; bottom: 40px; z-index: 4; transform: translateX(-50%); display: flex; align-items: flex-end; pointer-events: none; }
+.hand-gap { width: 26px; } /* 정책 카드와 시설 카드 사이 틈 */
+.pcard {
+  pointer-events: auto; position: relative; /* 카드 자체는 누를 수 있게 */
+  width: 112px; height: 160px; margin: 0 -9px; /* 카드 크기, 살짝 겹치기 */
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 16px 7px 8px; box-sizing: border-box;
+  border: 1px solid #bdb2a0; border-radius: 8px; background: var(--hanji); /* 한지 바탕 */
+  box-shadow: 0 3px 8px rgba(43,42,39,0.25); cursor: pointer; text-align: center;
+  transform: rotate(var(--tilt)) translateY(70px); /* 부채꼴 + 평소엔 아래로 내려서 윗부분만 보이게 */
+  transform-origin: bottom center; transition: transform 0.18s, box-shadow 0.18s;
+}
+.pcard:hover { transform: rotate(0deg) translateY(-8px) scale(1.05); box-shadow: 0 8px 18px rgba(43,42,39,0.3); z-index: 5; } /* 올리면 똑바로 서며 올라옴 */
+.pcard.queued { transform: rotate(0deg) translateY(-14px); border: 2px solid var(--gold); z-index: 4; } /* 이번 턴에 낸 카드 */
+.pcard.queued::after { content: '이번 턴'; position: absolute; top: -9px; padding: 0 6px; border-radius: 8px; background: var(--gold); color: #fff; font-size: 10px; }
+.pcard.picking { transform: rotate(0deg) translateY(-14px); border: 2px solid var(--inju); z-index: 4; } /* 위치 고르는 중인 시설 */
+.pcard.used { opacity: 0.45; cursor: default; } /* 이번 턴에 쓴 시설 */
+.pcard-kind { position: absolute; top: 0; left: 0; right: 0; padding: 1px 0; border-radius: 7px 7px 0 0; background: var(--meok); color: var(--hanji); font-size: 9px; } /* 카드 위 띠 */
+.fcard.nimby .pcard-kind { background: var(--inju); } /* 기피 시설 = 주홍 띠 */
+.fcard.pimby .pcard-kind { background: var(--jok); } /* 유치 시설 = 쪽빛 띠 */
+.pcard-art { display: grid; place-items: center; width: 100%; height: 44px; border-radius: 4px; background: var(--hanji2); font-size: 24px; } /* 그림 자리 */
+.pcard-name { font-family: var(--font-title); font-size: 13px; }
+.pcard-desc { flex: 1; overflow: hidden; font-size: 10px; line-height: 1.3; color: var(--meok2); }
+.pcard-fx { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.fx { padding: 0 4px; border-radius: 3px; background: var(--hanji2); font-size: 10px; font-weight: 700; }
+.fx.up { background: #e2ecdf; color: #3f7d4f; } .fx.down { background: #f7e9e3; color: var(--inju); } .fx.special { background: #e3e8ef; color: var(--jok); }
+
+/* ── 오른쪽 진행 패널 ── */
+#right {
+  position: fixed; top: 40px; right: 0; bottom: 0; z-index: 30; width: 290px; /* 위 띠 아래부터 화면 오른쪽 끝까지 */
+  display: flex; flex-direction: column; overflow: hidden; border-left: 1px solid var(--line); background: var(--hanji);
+  box-shadow: -6px 0 18px rgba(43,42,39,0.18); /* 지도 위에 떠 있는 느낌 */
+  transform: translateX(100%); transition: transform 0.22s ease-out; /* 평소엔 화면 밖 오른쪽에 숨김 */
+}
+#right.open { transform: translateX(0); } /* 열면 밀려 나옴 */
+.drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--hanji2); font-size: 14px; } /* 서랍 머리 */
+.drawer-close { border: none; background: none; cursor: pointer; }
+.progress-list { flex: 1; overflow-y: auto; padding: 8px 10px; }
+.progress-list details { margin-bottom: 10px; }
+.progress-list summary { padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 13px; cursor: pointer; list-style: none; } /* 제목 글꼴 + 아래 선 */
+.progress-list summary::before { content: '▸ '; } .progress-list details[open] summary::before { content: '▾ '; } /* 접힘 표시 */
+.count { color: var(--meok2); font-weight: 400; font-family: var(--font-body); font-size: 11px; }
+.progress-list ul { list-style: none; margin: 0; padding: 0; }
+.progress-list li { padding: 6px 0 2px; }
+.progress-list li small { display: block; color: var(--meok2); font-size: 11px; }
+.row { display: flex; justify-content: space-between; gap: 6px; }
+.locatable { cursor: pointer; } .locatable:hover { background: var(--hanji2); }
+.kind { font-size: 11px; color: var(--meok2); }
+.risk { color: var(--inju); }
+.pbar { display: block; height: 5px; margin-top: 4px; border-radius: 3px; background: #ddd3c1; overflow: hidden; } /* 막대 바탕 */
+.pbar span { display: block; height: 100%; transition: width 0.3s; }
+.pbar .jok { background: var(--jok); } .pbar .gold { background: var(--gold); } .pbar .inju { background: var(--inju); } .pbar .cheong { background: var(--cheong); } .pbar .meok { background: var(--meok2); } /* 막대 색 */
+.partners { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 6px; font-size: 11px; } /* 교역국 관계 */
+
+.complaints { display: flex; flex-direction: column; gap: 6px; padding-top: 6px !important; } /* 서랍 안 민원 칸 */
+.complaints li.complaint { padding: 6px; border: 1px solid var(--inju); border-radius: 3px; background: #f7e9e3; line-height: 1.4; } /* 민원 카드: 주홍 테두리 + 옅은 주홍 바탕 */
+
+/* ── 지도 위 요소 ── */
+.basemap-toggle { position: absolute; top: 10px; right: 10px; z-index: 2; padding: 3px 10px; border: 1px solid #cfc5b3; border-radius: 3px; background: var(--hanji); cursor: pointer; font-size: 12px; }
+.region-label { font-family: var(--font-title); font-size: 12px; font-weight: 700; color: var(--meok); text-shadow: 0 0 3px var(--hanji), 0 0 3px var(--hanji); pointer-events: none; white-space: nowrap; }
+.context-label { font-family: var(--font-title); font-size: 15px; color: #9a9184; letter-spacing: 3px; text-shadow: 0 0 3px var(--hanji); pointer-events: none; white-space: nowrap; }
+.unit-label { font-family: var(--font-title); font-size: 10px; color: var(--meok2); text-shadow: 0 0 2px var(--hanji), 0 0 2px var(--hanji); pointer-events: none; white-space: nowrap; display: none; }
+.dong-label { font-size: 9px; color: var(--meok); text-shadow: 0 0 2px #fff, 0 0 2px #fff; pointer-events: none; white-space: nowrap; } /* 읍면동 이름표 */
+#map.show-units .unit-label { display: block; }
+#map.show-units .region-label { opacity: 0.3; font-size: 18px; }
 #map.zoomed-out .region-label.minor { display: none; }
+#map.satellite .region-label, #map.satellite .unit-label, #map.satellite .dong-label { color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+#map.satellite .context-label { color: #eee; text-shadow: 0 0 3px #000; }
+.mk-project { width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; background: var(--jok); color: var(--hanji); font-size: 9px; cursor: default; } /* 사업 = 쪽빛 원 */
+.mk-banner { position: relative; padding: 1px 6px; border: 1px solid var(--inju); background: var(--hanji); color: var(--inju); font-size: 10px; transform: translateY(-14px); } /* 현수막 = 한지 띠 + 주홍 */
+.mk-banner::before, .mk-banner::after { content: ''; position: absolute; top: -6px; width: 1px; height: 7px; background: var(--meok); } /* 양 끝 끈 */
+.mk-banner::before { left: -3px; transform: rotate(35deg); } .mk-banner::after { right: -3px; transform: rotate(-35deg); }
+
+/* ── 창 (연대기 · 신문) ── */
+.modal-back { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(43,42,39,0.45); }
+.modal { width: min(720px, 92vw); max-height: 82vh; display: flex; flex-direction: column; border: 1px solid #cfc5b3; border-radius: 8px; background: var(--hanji); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 16px; }
+.modal-close { border: none; background: none; cursor: pointer; font-size: 14px; }
+.modal-body { overflow-y: auto; padding: 10px 14px 16px; }
+.chr-help { margin: 0 0 8px; color: var(--meok2); }
+.chr-list { list-style: none; margin: 0; padding: 0; }
+.chr { display: flex; gap: 8px; align-items: baseline; padding: 6px 4px; border-bottom: 1px dashed var(--line); cursor: pointer; }
+.chr:hover { background: var(--hanji2); }
+.chr.big .chr-text { font-weight: 700; } /* 큰 사건 */
+.chr.chain { background: #f5e8c8; } /* 되짚기 연결 */
+.chr.focus { outline: 2px solid var(--gold); }
+.chr-turn { flex: none; width: 46px; color: var(--meok2); font-size: 11px; }
+.chr-kind { flex: none; padding: 0 5px; border-radius: 3px; background: var(--hanji2); font-size: 10px; }
+.k-seed { background: #f7e9e3; color: var(--inju); } .k-decision { background: #e3e8ef; color: var(--jok); } .k-trade { background: #e2ecdf; color: #3f7d4f; }
+.chr-text { flex: 1; line-height: 1.4; }
+.chr-go { border: none; background: none; cursor: pointer; }
+.paper h3 { margin: 6px 0; font-size: 15px; }
+.paper h3.lead { font-size: 22px; border-bottom: 2px solid var(--meok); padding-bottom: 6px; } /* 1면 머리기사 */
+.paper-small { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--meok2); }
+.paper-small p { margin: 4px 0; }
+
+/* ── 좁은 화면 (휴대폰 · 작은 창): 세로로 쌓기 ── */
+@media (max-width: 900px) {
+  #app { grid-template-columns: 36px 1fr; grid-template-rows: auto 60vh auto auto; height: auto; }
+  #topbar { grid-column: 1 / 3; flex-wrap: wrap; padding: 6px 10px; white-space: normal; }
+  #menu { grid-row: 2 / 5; }
+  #center { grid-column: 2; grid-row: 2; }
+  #left { grid-column: 2; grid-row: 3; border-right: none; }
+  #right { grid-column: 2; grid-row: 4; border-left: none; }
+  #hand { bottom: 70px; } /* 모드 버튼이 두 줄이 되므로 카드를 그 위로 */
+  .pcard { width: 84px; height: 130px; margin: 0 -10px; transform: translateY(60px); }
+  .pcard-desc { display: none; }
+  #map-modes { flex-wrap: wrap; width: 90%; justify-content: center; }
+}
+
+/* ── V-42: 메뉴 배지 · 민원 · 알림 ── */
+.menu-btn { position: relative; } /* 배지 위치 기준 */
+.badge { position: absolute; top: -4px; right: -6px; min-width: 14px; padding: 0 3px; border-radius: 7px; background: var(--meok); color: var(--hanji); font-size: 9px; line-height: 14px; } /* 숫자 배지 */
+.menu-btn[data-id="complaints"] { margin-top: auto; margin-bottom: 10px; } /* 민원은 메뉴 띠 맨 아래 */
+.menu-btn[data-id="complaints"] .badge { background: var(--inju); } /* 민원 배지 = 주홍 */
+#notice { position: absolute; right: 10px; bottom: 44px; z-index: 6; display: flex; flex-direction: column; gap: 6px; max-width: 300px; } /* 민원 알림: 오른쪽 아래 구석 */
+.toast.clickable { pointer-events: auto; cursor: pointer; border-left-color: var(--inju); background: var(--hanji); color: var(--meok); border: 1px solid var(--inju); } /* 누를 수 있는 알림 (민원) */
+.toast.clickable:hover { background: #f7e9e3; }
+.head-title { font-size: 12px; } /* 접힌 결재 안건 머리의 제목 */
+
+/* 서랍이 열리면 줄어든 지도 빈 곳에 맞춰 카드 손패 · 모드 버튼 · 알림이 함께 비켜 감 (0.28초) */
+#hand, #map-modes { transition: left 0.28s ease-out; }
+#toasts, #notice { transition: right 0.28s ease-out; }
+#app.drawer-open #hand, #app.drawer-open #map-modes { left: calc(50% - 145px); } /* 서랍 폭(290px)의 절반만큼 왼쪽으로 */
+#app.drawer-open #toasts, #app.drawer-open #notice { right: 300px; } /* 서랍 왼쪽으로 */
+
+/* ── G-41 결재 안건: 사건 → 대응 선택 ── */
+.dtabs { display: flex; gap: 4px; } /* 안건 번호 탭 */
+.dtab { padding: 1px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--hanji); cursor: pointer; font-size: 11px; }
+.dtab.on { border-color: var(--meok); background: var(--meok); color: var(--hanji); } /* 지금 보는 안건 */
+.dtab.done { color: var(--meok2); } /* 결정한 안건 */
+.dtab.on.done { color: var(--hanji2); }
+.kind-chip { font-size: 12px; } /* 사건 종류 기호 */
+#decision .decision-body { position: relative; } /* 도장 위치 기준 */
+.choices.list { flex-direction: column; } /* 대응을 세로 목록으로 */
+.choices.list .choice { flex: none; text-align: left; padding: 6px 8px; }
+.ch-top { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.means { padding: 0 5px; border-radius: 3px; background: var(--hanji2); color: var(--meok2); font-size: 10px; } /* 대응 수단 (구의회 발언 등) */
+.st { padding: 0 5px; border-radius: 3px; font-size: 10px; } /* 기조 표시 */
+.st.fit { background: #f5e8c8; color: #8a6414; } .st.clash { background: #f7e9e3; color: var(--inju); }
+.ch-fx { display: block; margin-top: 2px; color: var(--meok2); font-size: 11px; } /* 예상 효과 숫자 */
+.choice:hover .means, .choice:hover .st { background: var(--hanji2); }
+.choice[disabled] { opacity: 0.4; cursor: default; } /* 잠긴 안건의 다른 선택지 */
+.choice[disabled]:hover { background: var(--hanji); color: var(--meok); }
+.choice.chosen { opacity: 1; border: 2px solid var(--inju); } /* 고른 선택지 */
+.stamp { /* "결정" 인주 도장 */
+  position: absolute; right: 14px; top: 90px; width: 58px; height: 58px; display: grid; place-items: center;
+  border: 3px solid var(--inju); border-radius: 50%; color: var(--inju); font-family: var(--font-title); font-size: 16px; font-weight: 700;
+  transform: rotate(-14deg); opacity: 0.85; pointer-events: none; animation: stamp 0.35s ease-out;
+}
+@keyframes stamp { from { transform: rotate(-14deg) scale(2.2); opacity: 0; } to { transform: rotate(-14deg) scale(1); opacity: 0.85; } } /* 쾅 찍히는 움직임 */
+#hand.spent .pcard:not(.queued) { opacity: 0.4; cursor: default; } /* 1장을 내면 나머지는 흐리게 (이번 턴 못 냄) */
+
+/* ── G-42 시작 화면 ── */
+.start-back { z-index: 60; background: rgba(43,42,39,0.6); }
+.modal.start { width: min(880px, 94vw); max-height: 92vh; }
+.start h3 { margin: 14px 0 6px; font-size: 15px; }
+.start h3:first-child { margin-top: 0; }
+.start-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.start-row select { padding: 4px 6px; border: 1px solid var(--line); border-radius: 3px; background: var(--hanji); font: inherit; }
+.start-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } /* 출신 4개 */
+.pick { display: flex; flex-direction: column; gap: 3px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--hanji); cursor: pointer; text-align: left; }
+.pick small { font-size: 11px; line-height: 1.4; }
+.pick.on { border: 2px solid var(--meok); background: #fff; } /* 고른 것 */
+.start-pairs { display: grid; grid-template-columns: 1fr; gap: 6px; } /* 기조 5쌍 */
+.pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 6px; } /* 한 쌍 = 왼쪽 ↔ 오른쪽 */
+.vs { align-self: center; color: var(--meok2); }
+.start-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
+.start-go { padding: 8px 20px; border: none; border-radius: 3px; background: var(--meok); color: var(--hanji); cursor: pointer; font-size: 14px; }
+@media (max-width: 700px) { .start-grid { grid-template-columns: 1fr 1fr; } }
+
+/* 시작 화면 ④ 보조 기조 칩 */
+.chip-pick { padding: 3px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--hanji); cursor: pointer; font-size: 12px; }
+.chip-pick.on { border-color: var(--meok); background: var(--meok); color: var(--hanji); } /* 고른 보조 기조 */

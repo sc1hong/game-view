@@ -1,0 +1,111 @@
+// ─────────────────────────────────────────────
+// core/sim-types.ts
+// 시뮬레이션 전체 상태(Sim)와 사건 · 결정 · 씨앗의 데이터 모양
+// 여러 규칙 파일(events · facilities · trade · sim)이 함께 쓰므로 한 곳에 모았다
+// ─────────────────────────────────────────────
+
+// 필요한 타입 가져오기
+import type { GameState } from './types';
+import type { Progress } from './progress';
+import type { UnitOpinion } from './opinion';
+import type { ChronicleEntry } from './chronicle';
+import type { TradeState } from './trade';
+import type { Effect } from './catalog';
+
+// 결정 패널의 선택지 하나
+export interface DecisionOption {
+  id: string; // 선택지 ID
+  label: string; // 버튼 글자 (예: 공청회 연다)
+  hint: string; // 짧은 설명
+  means?: string; // 대응 수단 (구의회 발언 · 조례 발의 · 현장 방문 · 구청에 요구)
+  fx?: Effect; // 예상 효과 (화면에 숫자로 보여 줌, V-41). 실제 결과는 숨은 변수로 조금 달라질 수 있음
+  stance?: 'fit' | 'fit2' | 'clash'; // 주 기조와 맞음(신념 ↑) / 보조 기조와 맞음 / 어긋남(신념 ↓)
+}
+
+// 결재 안건 (결정 패널에 뜨는 것)
+export interface Decision {
+  id: string; // 안건 ID
+  kind: 'issue' | 'protest' | 'accident' | 'shortcut' | 'siting' | 'crisis'; // 종류 (issue = 사건 틀에서 조립한 사건, G-41)
+  title: string; // 제목
+  desc: string; // 설명 2~3줄
+  unit?: string; // 관련 시군구 코드
+  options: DecisionOption[]; // 선택지 2~5개
+  tips: { who: string; text: string }[]; // 측근 팁 (엇갈리는 의견)
+  origin: string; // 이 안건을 만든 연대기 기록 ID (되짚기 연결)
+  data?: Record<string, string>; // 추가 정보 (시설 ID, 사업 ID 등)
+  icon?: string; // 사건 종류 기호 (📰 신문 · 🌐 외신 · ⚠ 사건 · 📨 민원 · 🏛 AI 안건 · 👤 인물)
+  locked?: string; // 고른 대응 ID (고르면 잠김: 되돌리기 · 중복 클릭 없음, G-41 ③)
+  severity?: number; // 크기 (안 고르고 넘기면 다음 턴에 +1 = 골든타임, G-41 ⑥)
+  catalogId?: string; // 사건 틀 ID (E-01 등)
+}
+
+// 숨은 씨앗 (지연된 청구서): 몇 턴 뒤 터지는 것. 플레이어에게 보이지 않음
+export interface Seed {
+  id: string; // 씨앗 ID
+  kind: 'coverup' | 'corruption' | 'shoddy'; // 은폐 발각 / 비리 폭로 / 부실 사고
+  due: number; // 터지는 턴
+  unit?: string; // 관련 시군구 코드
+  origin: string; // 씨앗을 심은 연대기 기록 ID
+  text: string; // 터질 때 나올 내용
+  power: number; // 터질 때 크기 (민심 하락량)
+}
+
+// 신문 기사 하나 (전조는 작은 기사로만 보여 줌: 설계 원칙 7)
+export interface NewsItem {
+  headline: string; // 기사 제목
+  small: boolean; // true면 하단 작은 기사 (전조 힌트)
+  unit?: string; // 관련 시군구 코드
+}
+
+// 시뮬레이션 전체 상태
+export interface Sim {
+  nation: GameState; // 나라 상태 (AI 정부가 운영)
+  progress: Progress; // 내 캐릭터 · 목표 · 사업 · 측근
+  opinion: Record<string, UnitOpinion>; // 시군구별 민심
+  decisions: Decision[]; // 결재 대기 중인 안건
+  seeds: Seed[]; // 숨은 씨앗
+  chronicle: ChronicleEntry[]; // 연대기
+  news: NewsItem[]; // 이번 턴 신문
+  repression: number; // 통제 강도 (0~100)
+  forced: number; // 시설 강행 이력 (쌓이면 다음 시설이 더 어려움)
+  needs: Record<string, number>; // 시설 수요 (0~100, 100이 넘으면 대란)
+  trade: TradeState; // 세계 무역
+  queuedPolicy: string | null; // 이번 턴에 낸 정책 카드 (다음 턴 버튼을 누를 때 실행)
+  sitedFacilities: string[]; // 이번 턴에 이미 배치를 시도한 시설 (한 턴에 같은 시설 한 번)
+  stance: string; // 내 주 기조 (G-42)
+  stance2: string | null; // 내 보조 기조 (없으면 null)
+  origin: string; // 내 출신 (시작 화면)
+  agendaUsed: boolean; // 이번 턴에 의제(기조 의제 · 시설)를 이미 꺼냈는지 (턴당 1개, G-41 ⑦)
+  queuedProfile: string | null; // 이번 턴 의제의 지역별 효과 표 이름
+  pendingNews: string[]; // 다음 턴 아침 신문에 실릴 이번 턴 결정 결과 (G-41: 결과는 다음 턴 아침 신문)
+  hand: HandCard[]; // 손패: 먼저 꺼내는 의제 카드 (최대 3장, 매 턴 1장 보충)
+  playedCard: string | null; // 이번 턴에 낸 카드 ID (의제 또는 시설)
+  queuedScale: number; // 이번 턴 의제 효과 배율 (오래 묵은 카드는 시의성이 떨어져 작아짐)
+}
+
+// 손패의 의제 카드 한 장
+export interface HandCard {
+  agenda: string; // 의제 ID (core/stances.ts)
+  age: number; // 손에 들고 있던 턴 수 (오래될수록 효과 감소)
+}
+
+// 시작 화면에서 고르는 것 (지역 · 출신 · 기조)
+export interface SimSetup {
+  home: string; // 내 지역 시군구 코드
+  origin: string; // 출신 ID
+  stance: string; // 주 기조 ID
+  stance2: string | null; // 보조 기조 ID (선택 안 함 = null)
+}
+
+// engine이 core에 알려주는 공간 정보 (core는 지도를 모르므로 이 함수들로만 물어봄)
+export interface SimContext {
+  countryName: string; // 나라 이름
+  capital: string; // 수도 시도 ID
+  sidoIds: string[]; // 모든 시도 ID
+  unitIds: string[]; // 모든 시군구 코드
+  sidoOf(unit: string): string; // 시군구 → 소속 시도
+  unitName(unit: string): string; // 시군구 → 이름 (예: 경기도 파주시)
+  unitNeighbors(unit: string): string[]; // 시군구 → 맞닿은 시군구
+  tagsOf(unit: string): string[]; // 시군구 → 지역 유형 태그
+  neighborsOf(owned: string[]): string[]; // 영토(시도) → 붙어 있는 독립 시도
+}

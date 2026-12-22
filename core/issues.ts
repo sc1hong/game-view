@@ -1,0 +1,159 @@
+// ─────────────────────────────────────────────
+// core/issues.ts
+// 사건 → 대응 선택 (G-41) + 정책 기조 (G-42)
+//   - 한 턴에 사건 1~3개를 사건 틀(core/catalog.ts)에서 골라 내 지역 근처에 띄운다
+//   - 사건마다 대응 2~3개 + 내 기조 대응 1개 + 무대응. 고르면 잠김 (되돌리기 없음)
+//   - 결과는 다음 턴 아침 신문 (pendingNews). 화면의 숫자는 "예상값", 실제는 숨은 변수로 조금 달라짐
+//   - 안 고르면 다음 턴에 더 커져서 다시 옴 (골든타임). 무대응에도 결과
+// ─────────────────────────────────────────────
+
+// 필요한 타입 · 도구 가져오기
+import type { Decision, DecisionOption, Sim, SimContext } from './sim-types';
+import type { Effect, EventTemplate } from './catalog';
+import { CATALOG } from './catalog';
+import { findStance, rivalOf } from './stances';
+import { record } from './chronicle';
+import { shiftTruth } from './opinion';
+
+// 숫자를 0 ~ 100 사이로 자르는 도구
+const clamp = (v: number) => Math.max(0, Math.min(100, v));
+// ID 번호
+let idCounter = 0;
+
+// 정보 해상도에 따른 오차 폭 (G-43): 내 구역 ±10% · 그 밖 ±30% (사단원 지역 ±15%는 사단이 생기면)
+export const spreadFor = (isHome: boolean) => (isHome ? 0.1 : 0.3);
+
+// 예상값 → 실제값 (G-43: 실제 = 득실표 × (보이는 + 숨은) 계수 + 불씨. 지금은 오차 폭 안에서 무작위로 대신)
+function actual(v: number | undefined, spread: number, random: () => number): number {
+  if (!v) return 0; // 값이 없으면 0
+  return Math.round(v * (1 - spread + random() * spread * 2)); // 예상의 (1 − 폭) ~ (1 + 폭)
+}
+
+// 효과를 숫자 글로 (예: "지지 +3 (+2~+4) · 자금 −300만") — 화면 표시와 신문에 같이 씀
+// spread를 주면 예상 범위도 함께 (자금 · 민원처럼 확실한 값은 범위 없음)
+export function effectText(fx: Effect | undefined, spread = 0): string {
+  if (!fx) return ''; // 효과 없음
+  const parts: string[] = []; // 조각 모으기
+  const sign = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0'); // 부호 붙이기 (빼기는 긴 기호)
+  const range = (n: number) => { // 범위 글: (+2~+4)
+    if (!spread) return ''; // 범위 없이
+    const a = Math.round(n * (1 - spread)), b = Math.round(n * (1 + spread)); // 아래 · 위
+    return a === b ? '' : ` (${sign(Math.min(a, b))}~${sign(Math.max(a, b))})`; // 같으면 생략
+  };
+  if (fx.support) parts.push(`지지 ${sign(fx.support)}${range(fx.support)}`); // 지지
+  if (fx.funds) parts.push(`자금 ${sign(fx.funds)}만`); // 자금 (확실)
+  if (fx.org) parts.push(`조직 ${sign(fx.org)}${range(fx.org)}`); // 조직력
+  if (fx.press) parts.push(`언론 ${sign(fx.press)}${range(fx.press)}`); // 언론
+  if (fx.fuel) parts.push(`민원 ${sign(fx.fuel)}`); // 숨은 불만 → 화면에는 "민원"
+  return parts.join(' · '); // 가운뎃점으로 잇기
+}
+
+// 효과 적용 (unit = 사건 지역). 반환: 실제로 적용된 효과
+function applyEffect(sim: Sim, unit: string, fx: Effect, random: () => number, causeId: string): Effect {
+  const p = sim.progress.player; // 내 캐릭터
+  const spread = spreadFor(p.homeUnits.includes(unit)); // 오차 폭 (내 구역이면 작게)
+  const real: Effect = { support: actual(fx.support, spread, random), funds: fx.funds ?? 0, org: actual(fx.org, spread, random), press: actual(fx.press, spread, random), fuel: fx.fuel ?? 0 }; // 비용(자금)은 확실, 나머지는 흔들림
+  if (real.support) {
+    shiftTruth(sim.opinion[unit], real.support, causeId); // 사건 지역 민심
+    p.homeUnits.filter((u) => u !== unit).forEach((u) => shiftTruth(sim.opinion[u], real.support! / 2, causeId)); // 내 지역이 따로 있으면 절반만
+  }
+  p.funds = Math.max(0, p.funds + (real.funds ?? 0)); // 자금
+  p.organization = clamp(p.organization + (real.org ?? 0)); // 조직력
+  if (real.press) sim.nation.stats.support = clamp(sim.nation.stats.support + real.press * 0.3); // 언론 평판 → 전국 여론에 조금
+  if (real.fuel) sim.opinion[unit].fuel = clamp(sim.opinion[unit].fuel + real.fuel); // 숨은 불만
+  return real; // 실제 효과 반환
+}
+
+// 사건이 일어날 시군구 고르기: 내 지역 + 이웃 중에서, 사건 틀 태그와 맞는 곳 우선
+function pickPlace(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => number): string {
+  const home = sim.progress.player.homeUnits; // 내 지역
+  const near = [...new Set([...home, ...home.flatMap((u) => ctx.unitNeighbors(u))])]; // 내 지역 + 맞닿은 지역
+  const fit = near.filter((u) => t.tags.some((tag) => ctx.tagsOf(u).includes(tag))); // 태그가 맞는 곳
+  const pool = fit.length ? fit : home; // 맞는 곳이 없으면 내 지역
+  return pool[Math.floor(random() * pool.length)]; // 무작위로 하나
+}
+
+// 사건 틀 → 결재 안건 만들기
+function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => number): Decision {
+  const unit = pickPlace(t, sim, ctx, random); // 장소
+  const place = ctx.unitName(unit).split(' ').pop()!; // 짧은 지역 이름 (예: 종로구)
+  const title = t.title.replace('{place}', place); // 제목 완성
+  const entry = record(sim.chronicle, { turn: sim.nation.turn, kind: 'event', unit, causes: [...sim.opinion[unit].causes.slice(0, 2)], text: `${t.kind} ${title}` }); // 연대기 (지역의 불만 원인과 연결)
+  const stance = findStance(sim.stance); // 내 기조
+  const rival = rivalOf(sim.stance); // 짝 기조
+  const fitTag = (fits?: string[], clashes?: string[]): DecisionOption['stance'] =>
+    fits?.includes(sim.stance) || clashes?.includes(rival ?? '') ? 'fit' // 주 기조와 맞음
+      : clashes?.includes(sim.stance) || fits?.includes(rival ?? '') ? 'clash' // 주 기조와 어긋남 (짝 기조 쪽)
+      : sim.stance2 && fits?.includes(sim.stance2) ? 'fit2' : undefined; // 보조 기조와 맞음
+  // 기조 보정 (G-43): 주 기조 ×1.2 · 보조 기조 ×1.1 · 짝 기조 ×0.8 → 지지 예상값에 미리 반영 (화면 숫자와 실제 계산이 같게)
+  const STANCE_MULT = { fit: 1.2, fit2: 1.1, clash: 0.8 } as const;
+  const tuned = (fx: Effect, st: DecisionOption['stance']): Effect => (st && fx.support ? { ...fx, support: Math.round(fx.support * STANCE_MULT[st]) } : fx); // 지지만 보정
+  const options: DecisionOption[] = [
+    ...t.responses.map((r) => { const st = fitTag(r.fits, r.clashes); return { id: r.id, label: r.label, means: r.means, hint: r.means, fx: tuned(r.fx, st), stance: st }; }), // 사건 틀의 대응들 (기조 보정 반영)
+    ...(stance ? [{ id: 'stance', label: stance.respond, means: '조례 발의', hint: `${stance.name} 기조 대응`, fx: tuned({ support: 2, org: 1, funds: -100 }, 'fit'), stance: 'fit' as const }] : []), // 내 기조 대응 (G-42 ①)
+    { id: 'none', label: '무대응', means: '—', hint: '아무것도 하지 않는다', fx: t.none }, // 무대응 (결과 있음)
+  ];
+  const a1 = sim.progress.aides[0]; // 측근 1
+  const a2 = sim.progress.aides[1]; // 측근 2
+  return {
+    id: `iss${++idCounter}`, kind: 'issue', icon: t.kind, title, desc: t.desc, unit, origin: entry.id, options, severity: 1, catalogId: t.id, // 안건
+    tips: [
+      ...(a1 ? [{ who: `${a1.name} · ${a1.role}`, text: `「${t.responses[1]?.label ?? t.responses[0].label}」 쪽이 뒤탈이 적습니다.` }] : []), // 엇갈리는 조언 1
+      ...(a2 ? [{ who: `${a2.name} · ${a2.role}`, text: `「${t.responses[0].label}」로 확실히 하시죠. 우리 표가 거기 있어요.` }] : []), // 엇갈리는 조언 2
+    ],
+    data: { units: unit }, // 사건 지역
+  };
+}
+
+// 이번 턴 사건 띄우기 (count개, 이미 떠 있는 사건 틀은 피함). 반환: 알림 문장
+export function spawnIssues(sim: Sim, ctx: SimContext, random: () => number, count: number): string[] {
+  const active = new Set(sim.decisions.map((d) => d.catalogId).filter(Boolean)); // 이미 떠 있는 사건 틀
+  const pool = CATALOG.filter((t) => !active.has(t.id)).sort(() => random() - 0.5); // 남은 사건 틀 섞기
+  const made = pool.slice(0, count).map((t) => buildIssue(t, sim, ctx, random)); // count개 만들기
+  sim.decisions.push(...made); // 결재 안건에 추가
+  return made.map((d) => `${d.icon} ${d.title}`); // 알림
+}
+
+// 대응 고르기 (잠김). 반환: 바로 띄울 짧은 알림 (자세한 결과는 다음 턴 아침 신문)
+export function resolveIssue(sim: Sim, ctx: SimContext, d: Decision, optionId: string, random: () => number): string[] {
+  const opt = d.options.find((o) => o.id === optionId); // 고른 대응
+  if (!opt || d.locked) return []; // 없거나 이미 잠겼으면 무시
+  d.locked = optionId; // 잠금 (되돌리기 없음)
+  const unit = d.unit!; // 사건 지역
+  const turn = sim.nation.turn; // 지금 턴
+  const entry = record(sim.chronicle, { turn, kind: 'decision', unit, causes: [d.origin], text: `${d.title} → 「${opt.label}」` }); // 결정 기록
+  const scale = d.severity && d.severity > 1 ? 1.5 : 1; // 커진 사건은 결과도 큼
+  const fx: Effect = Object.fromEntries(Object.entries(opt.fx ?? {}).map(([k, v]) => [k, k === 'funds' ? v : Math.round((v as number) * scale)])); // 크기 반영 (비용은 그대로)
+  const real = applyEffect(sim, unit, fx, random, entry.id); // 효과 적용 (실제값)
+  const p = sim.progress.player; // 내 캐릭터
+  if (opt.stance === 'fit') p.belief = clamp(p.belief + 3); // 주 기조와 맞음 → 신념 ↑
+  if (opt.stance === 'fit2') p.belief = clamp(p.belief + 1); // 보조 기조와 맞음 → 신념 조금 ↑
+  if (opt.stance === 'clash') p.belief = clamp(p.belief - 4); // 어긋남 → 신념 ↓ (철새)
+  // 늦게 오는 결과 (사건 틀에 적힌 것) → 숨은 씨앗
+  const tmpl = CATALOG.find((t) => t.id === d.catalogId); // 사건 틀
+  const later = tmpl?.responses.find((r) => r.id === optionId)?.later; // 늦게 오는 결과
+  if (later) sim.seeds.push({ id: `ls${++idCounter}`, kind: 'shoddy', due: turn + later.after + Math.floor(random() * 2), unit, origin: entry.id, power: -later.support, text: later.text }); // 씨앗 심기 (power = 민심 하락량)
+  // 다음 턴 아침 신문에 실을 결과 (예상과 실제를 같이)
+  sim.pendingNews.push(`어제 결정: ${d.title.slice(0, 24)}… → 「${opt.label}」 · ${effectText(real) || '변화 없음'}${opt.fx?.support && real.support !== opt.fx.support ? ` (예상 지지 ${opt.fx.support > 0 ? '+' : ''}${opt.fx.support})` : ''}`);
+  return [`결정: 「${opt.label}」 — 결과는 다음 턴 아침 신문에`]; // 짧은 알림
+}
+
+// 턴이 끝날 때: 안 고른 사건은 무대응 결과를 받고, 더 커져서 다시 옴 (세 번째에는 방치로 끝)
+export function carryOverIssues(sim: Sim, ctx: SimContext, random: () => number): string[] {
+  const out: string[] = []; // 알림
+  for (const d of sim.decisions.filter((x) => x.kind === 'issue' && !x.locked)) {
+    const none = d.options.find((o) => o.id === 'none')?.fx ?? {}; // 무대응 효과
+    applyEffect(sim, d.unit!, none, random, d.origin); // 무대응 결과 적용
+    d.severity = (d.severity ?? 1) + 1; // 크기 +1
+    if (d.severity >= 3) {
+      record(sim.chronicle, { turn: sim.nation.turn, kind: 'event', unit: d.unit, causes: [d.origin], text: `방치된 사건: ${d.title}`, big: true }); // 연대기
+      sim.decisions = sim.decisions.filter((x) => x.id !== d.id); // 세 번째 턴에는 사라짐 (상처만 남음)
+      out.push(`⏳ 방치: ${d.title}`); // 알림
+      continue; // 다음 사건
+    }
+    d.title = `[커짐] ${d.title.replace(/^\[커짐\] /, '')}`; // 제목에 표시
+    d.desc = `지난 턴에 손을 쓰지 않아 일이 커졌다. ${d.desc.replace(/^지난 턴에 손을 쓰지 않아 일이 커졌다\. /, '')}`; // 설명에 표시
+    out.push(`⏳ 골든타임을 놓쳤다: ${ctx.unitName(d.unit!).split(' ').pop()} 사건이 커졌다`); // 알림
+  }
+  return out; // 알림 반환
+}

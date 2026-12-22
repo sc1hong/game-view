@@ -1,0 +1,105 @@
+// ─────────────────────────────────────────────
+// view/leftpanel.ts
+// 왼쪽 패널: ① 내 캐릭터 카드 (초상 · 이름 · 자리 · 지지율 막대 · 신념)
+//            ② 결재 안건 = 사건 → 대응 선택 (G-41)
+//               - 이번 턴 안건 1~3개를 위쪽 번호 탭으로 넘김 (● 결정함 / ○ 아직)
+//               - 대응마다 수단 · 이름 · 예상 효과 숫자(범위 포함, V-41 · G-43) · 기조 표시
+//               - 고르면 "결정" 도장이 찍히고 잠김 (되돌리기 없음). 결과는 다음 턴 아침 신문
+//               - 안건이 없으면 머리만 남기고 접힘 (V-42)
+// ※ 초상 · 장면 그림은 단순 실루엣. sjlee 디자인(V-33 · V-37)이 나오면 교체
+// ─────────────────────────────────────────────
+
+// 필요한 타입 · 도구 가져오기
+import type { Player } from '../core/progress';
+import type { Decision } from '../core/sim-types';
+import { effectText } from '../core/issues';
+
+// 단순 실루엣 초상 (SVG, 먹색)
+const PORTRAIT = '<svg width="32" height="32" viewBox="0 0 30 30"><circle cx="15" cy="11" r="6" fill="currentColor"/><path d="M3 30c1-8 6-11 12-11s11 3 12 11z" fill="currentColor"/></svg>';
+
+// 장면 그림 자리: 아파트 실루엣 + 주홍 해 한 점 (판화풍 그림이 나오면 사건 종류별로 교체)
+const SCENE = `<svg viewBox="0 0 160 60" class="scene-svg"><circle cx="132" cy="16" r="8" fill="var(--inju)"/>
+  <rect x="8" y="18" width="18" height="42" fill="var(--meok)"/><rect x="30" y="10" width="20" height="50" fill="var(--meok)"/>
+  <rect x="54" y="24" width="16" height="36" fill="var(--meok)"/><path d="M76 60V40l10-8 10 8v20zM100 60V44l8-6 8 6v16z" fill="var(--meok2)"/></svg>`;
+
+// 내 캐릭터 카드 그리기 (support = 내 지지율, stanceName = 내 기조)
+export function renderCharacter(container: HTMLElement, player: Player, support: number, stanceName: string): void {
+  container.innerHTML = `
+    <div class="portrait" title="초상 자리 (디자인 예정)">${PORTRAIT}</div>
+    <div class="char-info">
+      <b class="serif">${player.name}</b>
+      <small>${player.title}</small>
+      <span class="gold-bar" title="내 지지율 ${support}%"><i style="width:${support}%"></i></span>
+      <span class="char-support">지지율 ${support}% · 기조 ${stanceName} · 신념 ${player.belief}</span>
+    </div>
+  `; // 초상 + 이름 · 자리 · 지지율 막대 · 기조 · 신념
+}
+
+// 지금 보고 있는 안건 번호 (다시 그려도 유지)
+let viewIdx = 0;
+// 사용자가 직접 접었는지 (안건이 있으면 기본은 펼침)
+let userCollapsed = false;
+
+// 결재 안건 그리기
+// decisions = 이번 턴 안건, spreadOf = 안건 지역의 예상 오차 폭, onChoose = 대응 고르기, onTrace = 배경 보기
+export function renderDecision(container: HTMLElement, decisions: Decision[], spreadOf: (d: Decision) => number, onChoose: (decisionId: string, optionId: string) => void, onTrace: (entryId: string) => void): void {
+  const open = decisions.filter((d) => !d.locked).length; // 아직 안 고른 안건 수
+  if (viewIdx >= decisions.length) viewIdx = Math.max(0, decisions.length - 1); // 번호가 넘치면 마지막으로
+  const d = decisions[viewIdx] ?? null; // 지금 보는 안건
+  const collapsed = !d || userCollapsed; // 안건이 없거나 사용자가 접었으면 접힘
+  container.classList.toggle('collapsed', collapsed); // 접힘 상태 반영
+
+  // 안건 번호 탭 (● 결정함 / ○ 아직)
+  const tabs = decisions.length > 1
+    ? `<div class="dtabs">${decisions.map((x, i) => `<button class="dtab ${i === viewIdx ? 'on' : ''} ${x.locked ? 'done' : ''}" data-i="${i}" title="${x.title}">${x.locked ? '●' : '○'} ${i + 1}</button>`).join('')}</div>`
+    : ''; // 안건이 하나면 탭 없음
+
+  // 대응 선택지 (잠긴 안건은 고른 것만 강조, 나머지는 흐리게)
+  const opts = d
+    ? d.options.map((o) => {
+        const chosen = d.locked === o.id ? ' chosen' : ''; // 고른 대응
+        const fx = effectText(o.fx, spreadOf(d)); // 예상 효과 숫자 (범위 포함)
+        const st = o.stance === 'fit' ? '<span class="st fit" title="내 기조와 맞음 → 신념 ↑">기조 ✓</span>' : o.stance === 'fit2' ? '<span class="st fit" title="보조 기조와 맞음 → 신념 조금 ↑">보조 ✓</span>' : o.stance === 'clash' ? '<span class="st clash" title="내 기조와 어긋남 → 신념 ↓">기조 ✗</span>' : ''; // 기조 표시
+        return `<button class="choice${chosen}" data-opt="${o.id}" ${d.locked ? 'disabled' : ''}>
+          <span class="ch-top">${o.means && o.means !== '—' ? `<span class="means">${o.means}</span>` : ''}<b>${o.label}</b>${st}</span>
+          ${fx ? `<small class="ch-fx">예상 ${fx}</small>` : o.hint ? `<small class="ch-fx">${o.hint}</small>` : ''}
+        </button>`; // 대응 한 줄
+      }).join('')
+    : '';
+
+  // 안건 내용
+  const body = !d
+    ? '<p class="decision-desc">이번 턴 결재할 안건이 없습니다. 지도 아래 카드에서 의제를 하나 꺼내거나 <b>다음 턴 ▶</b></p>'
+    : `${tabs}${SCENE}
+       <span class="kind-chip">${d.icon ?? '📋'} ${d.severity && d.severity > 1 ? '<span class="inju">커진 사건</span>' : ''}</span>
+       <b class="serif decision-title">${d.title}</b>
+       <p class="decision-desc">${d.desc}</p>
+       <div class="tips">${d.tips.map((t) => `<div class="tip"><span class="tip-face"></span><p><b>${t.who}</b>${t.text}</p></div>`).join('')}</div>
+       <div class="choices list">${opts}</div>
+       ${d.locked ? '<div class="stamp" title="결정함 · 결과는 다음 턴 아침 신문">결정</div>' : ''}
+       <button class="trace" title="이 안건이 생긴 배경을 연대기에서 본다">📜 배경 보기</button>`;
+
+  container.innerHTML = `
+    <button class="decision-head"><span><span class="inju">결재 안건</span>${decisions.length ? ` <span class="count">${open ? `${open}건 남음` : '모두 결정'}</span>` : ' <span class="muted head-title">없음</span>'}</span><span>${d ? (collapsed ? '▸' : '▾') : ''}</span></button>
+    <div class="decision-body">${body}</div>
+  `; // 머리 + 내용
+
+  // 머리 → 접기 / 펼치기
+  container.querySelector('.decision-head')!.addEventListener('click', () => { if (!d) return; userCollapsed = !userCollapsed; renderDecision(container, decisions, spreadOf, onChoose, onTrace); });
+  if (!d) return; // 안건이 없으면 끝
+  // 탭 → 다른 안건 보기
+  container.querySelectorAll<HTMLElement>('.dtab').forEach((b) => b.addEventListener('click', () => { viewIdx = Number(b.dataset.i); renderDecision(container, decisions, spreadOf, onChoose, onTrace); }));
+  // 대응 고르기 (잠긴 안건은 버튼이 꺼져 있음)
+  container.querySelectorAll<HTMLButtonElement>('.choice:not([disabled])').forEach((btn) => btn.addEventListener('click', () => {
+    const next = decisions.findIndex((x, i) => i !== viewIdx && !x.locked); // 다음에 볼 안 고른 안건
+    onChoose(d.id, btn.dataset.opt!); // 고르기 (main이 다시 그림)
+    if (next >= 0) setTimeout(() => { viewIdx = next; container.dispatchEvent(new Event('redraw')); }, 1400); // 도장을 1.4초 보여 준 뒤 다음 안건으로
+  }));
+  container.querySelector('.trace')!.addEventListener('click', () => onTrace(d.origin)); // 되짚기
+}
+
+// 새 턴이 되면 첫 안건부터 보이게
+export function resetDecisionView(): void {
+  viewIdx = 0; // 첫 안건
+  userCollapsed = false; // 펼침
+}

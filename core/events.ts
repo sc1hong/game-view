@@ -1,0 +1,210 @@
+// ─────────────────────────────────────────────
+// core/events.ts
+// 사건 엔진 (3단계): docs/research/history-events.md 3~5장의 패턴 중 3가지
+//   ① 연료 + 불씨: 숨은 불만이 쌓인 곳에 무작위 불씨 → 시위. 이웃으로 번질지는 숨은 문턱값으로 (Granovetter)
+//   ② 은폐 역풍: 사고가 나면 [공개 / 은폐]. 은폐하면 당장은 조용하지만 몇 턴 뒤 들키면 피해가 몇 배
+//   ③ 비리 · 부실 시한폭탄: 공기 단축 같은 선택이 숨은 씨앗을 심고, 몇 턴 뒤 무작위로 터짐
+// 원칙: 크기는 플레이어가 쌓은 조건이 정하고, 시점 · 장소는 무작위. 터지면 연대기에 원인을 연결
+// ─────────────────────────────────────────────
+
+// 필요한 타입 · 도구 가져오기
+import type { Decision, Seed, Sim, SimContext } from './sim-types';
+import { record } from './chronicle';
+import { shiftTruth } from './opinion';
+
+// 숫자를 0 ~ 100 사이로 자르는 도구
+const clamp = (v: number) => Math.max(0, Math.min(100, v));
+// 배열에서 무작위로 하나 고르기
+const pick = <T>(arr: T[], random: () => number): T => arr[Math.floor(random() * arr.length)];
+// ID 번호
+let idCounter = 0;
+const newId = (p: string) => `${p}${++idCounter}`;
+
+// 성향별 측근 이름 찾기 (없으면 기본 이름)
+function aide(sim: Sim, role: string): string {
+  return sim.progress.aides.find((a) => a.role === role)?.name ?? role; // 그 성향의 측근 이름
+}
+
+// ── ① 연료 + 불씨: 시위 ──
+// 반환: 화면 알림 문장 목록
+export function sparkProtests(sim: Sim, ctx: SimContext, random: () => number): string[] {
+  const turn = sim.nation.turn; // 지금 턴
+  const hot = Object.entries(sim.opinion).filter(([, o]) => o.fuel > 40); // 연료가 많이 쌓인 곳
+  for (const [unit, o] of hot) {
+    const chance = 0.03 + (o.fuel - 40) / 300; // 불씨 확률: 연료가 많을수록 높음
+    if (random() > chance) continue; // 이번엔 불씨가 안 떨어짐
+    // 문턱값 연쇄: 이웃도 나설지 숨은 문턱값으로 판정 (어디서 끊길지 플레이어는 모름)
+    const joined = [unit]; // 시위에 나선 지역
+    const queue = [unit]; // 번질지 확인할 지역
+    while (queue.length && joined.length < 12) {
+      const cur = queue.shift()!; // 하나 꺼내기
+      for (const nb of ctx.unitNeighbors(cur)) {
+        if (joined.includes(nb)) continue; // 이미 나선 곳은 건너뛰기
+        const no = sim.opinion[nb]; // 이웃 민심
+        const threshold = sim.nation.local[nb]?.threshold ?? 60; // 이웃의 반대 문턱값 (숨은 변수)
+        if (no && no.fuel + random() * 25 > threshold) { // 불만 + 운이 문턱을 넘으면
+          joined.push(nb); // 같이 나섬
+          queue.push(nb); // 그 이웃의 이웃도 확인
+        }
+      }
+    }
+    const big = joined.length >= 3; // 3곳 이상이면 큰 사건
+    const causes = [...new Set(joined.flatMap((u) => sim.opinion[u].causes))]; // 연료를 키운 원인들 모으기
+    const where = ctx.unitName(unit); // 시작 지역 이름
+    const entry = record(sim.chronicle, {
+      turn, kind: 'event', unit, causes, big, // 연대기 기록
+      text: big ? `${where}에서 시작된 시위가 ${joined.length}개 시군구로 번졌다.` : `${where}에서 주민 시위가 일어났다.`,
+    });
+    for (const u of joined) {
+      shiftTruth(sim.opinion[u], -6); // 진짜 민심 하락
+      sim.opinion[u].fuel = clamp(sim.opinion[u].fuel - 15); // 터지면서 불만 일부가 풀림
+      sim.opinion[u].impact = 80; // 사건 영향 표시
+    }
+    sim.decisions.push({
+      id: newId('d'), kind: 'protest', unit, origin: entry.id, // 결재 안건 만들기
+      title: big ? `시위 확산: ${where} 외 ${joined.length - 1}곳` : `${where} 주민 시위`,
+      desc: '불만이 쌓인 곳에서 작은 계기로 시위가 터졌다. 대응 방식에 따라 가라앉을 수도, 더 번질 수도 있다.',
+      options: [
+        { id: 'talk', label: '대화에 나선다', hint: '시간이 걸리지만 불만을 직접 듣는다' }, // 대화
+        { id: 'crack', label: '강경 대응', hint: '빨리 정리되지만 말 못한 불만이 남는다' }, // 강경
+        { id: 'wait', label: '지켜본다', hint: '아무것도 하지 않는다' }, // 방관
+      ],
+      tips: [
+        { who: `${aide(sim, '정책통')} · 정책통`, text: '직접 만나서 들어야 합니다. 숫자만 보면 놓쳐요.' }, // 엇갈리는 조언 1
+        { who: `${aide(sim, '조직통')} · 조직통`, text: '오래 끌면 더 번집니다. 단호하게 정리하시죠.' }, // 엇갈리는 조언 2
+      ],
+      data: { units: joined.join(',') }, // 시위에 나선 지역 목록
+    });
+    return [big ? `🔥 시위가 ${joined.length}개 시군구로 번졌다 (${where} 시작)` : `🔥 ${where} 주민 시위`]; // 한 턴에 하나만
+  }
+  return []; // 이번 턴은 조용함
+}
+
+// ── ② 은폐 역풍 · ③ 부실 · 비리: 무작위 사건 만들기 ──
+export function rollIncidents(sim: Sim, ctx: SimContext, random: () => number): string[] {
+  const out: string[] = []; // 알림 문장
+  const turn = sim.nation.turn; // 지금 턴
+
+  // ② 사고 → 공개 / 은폐 결정 (턴마다 15%)
+  if (random() < 0.15) {
+    const candidates = sim.progress.projects.map((p) => p.unit); // 공사 중인 곳이 우선
+    const unit = candidates.length && random() < 0.7 ? pick(candidates, random) : pick(ctx.unitIds, random); // 장소 (무작위)
+    const where = ctx.unitName(unit); // 지역 이름
+    const entry = record(sim.chronicle, { turn, kind: 'event', unit, causes: [], text: `${where} 공사장에서 안전사고가 났다.` }); // 연대기
+    sim.decisions.push({
+      id: newId('d'), kind: 'accident', unit, origin: entry.id, // 결재 안건
+      title: `${where} 공사장 안전사고`,
+      desc: '부상자가 나왔다. 아직 언론은 모른다. 지금 밝힐지, 조용히 수습할지 정해야 한다.',
+      options: [
+        { id: 'open', label: '공개하고 조사', hint: '당장 비판을 받는다' }, // 공개
+        { id: 'hide', label: '조용히 수습', hint: '당장은 아무 일 없다' }, // 은폐
+      ],
+      tips: [
+        { who: `${aide(sim, '정책통')} · 정책통`, text: '숨긴 건 언젠가 나옵니다. 그때는 훨씬 커져요.' }, // 엇갈리는 조언 1
+        { who: `${aide(sim, '조직통')} · 조직통`, text: '지금 터뜨리면 공사 자체가 멈춥니다.' }, // 엇갈리는 조언 2
+      ],
+    });
+    out.push(`⚠ ${where} 공사장 안전사고 (결재 안건)`); // 알림
+  }
+
+  // ③ 공기 단축 제안 (사업이 있을 때 턴마다 20%)
+  const longOnes = sim.progress.projects.filter((p) => p.turnsLeft >= 3); // 남은 기간이 긴 사업
+  if (longOnes.length && random() < 0.2) {
+    const p = pick(longOnes, random); // 사업 하나 고르기
+    const entry = record(sim.chronicle, { turn, kind: 'event', unit: p.unit, causes: [], text: `「${p.name}」 시공사가 공기 단축을 제안했다.` }); // 연대기
+    sim.decisions.push({
+      id: newId('d'), kind: 'shortcut', unit: p.unit, origin: entry.id, // 결재 안건
+      title: `「${p.name}」 공기 단축 제안`,
+      desc: `시공사가 공사를 크게 앞당길 수 있다고 한다. 임기 안에 완공하면 내 공적이 된다. 남은 기간 ${p.turnsLeft}턴.`,
+      options: [
+        { id: 'rush', label: '공기 단축', hint: '빨리 끝난다' }, // 단축 (숨은 부실 씨앗)
+        { id: 'normal', label: '원래대로', hint: '예정대로 간다' }, // 정상
+      ],
+      tips: [
+        { who: `${aide(sim, '조직통')} · 조직통`, text: '임기 안에 테이프 커팅하셔야죠.' }, // 엇갈리는 조언 1
+        { who: `${aide(sim, '정책통')} · 정책통`, text: '서두르면 꼭 어디선가 탈이 납니다.' }, // 엇갈리는 조언 2
+      ],
+      data: { project: p.id }, // 대상 사업
+    });
+    out.push(`📋 「${p.name}」 공기 단축 제안 (결재 안건)`); // 알림
+  }
+  return out; // 알림 반환
+}
+
+// 결재 안건 처리 (플레이어가 선택지를 고름). 반환: 알림 문장
+export function resolveEventDecision(sim: Sim, ctx: SimContext, d: Decision, optionId: string, random: () => number): string[] {
+  const turn = sim.nation.turn; // 지금 턴
+  const opt = d.options.find((o) => o.id === optionId)!; // 고른 선택지
+  const entry = record(sim.chronicle, { turn, kind: 'decision', unit: d.unit, causes: [d.origin], text: `${d.title} → 「${opt.label}」` }); // 결정 기록 (원인 = 안건)
+
+  if (d.kind === 'protest') {
+    const units = (d.data?.units ?? '').split(',').filter(Boolean); // 시위에 나선 지역
+    if (optionId === 'talk') units.forEach((u) => shiftTruth(sim.opinion[u], +4)); // 대화: 진짜 민심 조금 회복
+    if (optionId === 'crack') {
+      sim.repression = clamp(sim.repression + 10); // 강경: 통제 강도 상승
+      units.forEach((u) => shiftTruth(sim.opinion[u], -4, entry.id)); // 진짜 민심은 하락 (원인 기록)
+      units.forEach((u) => (sim.opinion[u].fuel = clamp(sim.opinion[u].fuel - 10))); // 당장은 가라앉음
+    }
+    if (optionId === 'wait') units.forEach((u) => (sim.opinion[u].fuel = clamp(sim.opinion[u].fuel + 5))); // 방관: 불만이 남음
+    return [`「${opt.label}」 결정`]; // 알림
+  }
+
+  if (d.kind === 'accident' && d.unit) {
+    if (optionId === 'open') {
+      shiftTruth(sim.opinion[d.unit], -4, entry.id); // 공개: 지역 민심 조금 하락
+      sim.nation.stats.support = clamp(sim.nation.stats.support - 1); // 정부 지지율 조금 하락
+      return ['사고를 공개하고 조사를 지시했다. 비판 여론이 일었다.']; // 알림
+    }
+    sim.seeds.push({ id: newId('s'), kind: 'coverup', due: turn + 2 + Math.floor(random() * 5), unit: d.unit, origin: entry.id, power: 14, text: `${ctx.unitName(d.unit)} 공사장 사고 은폐가 드러났다.` }); // 은폐: 숨은 씨앗 (2~6턴 뒤)
+    return ['조용히 수습했다. 아직은 아무도 모른다.']; // 알림
+  }
+
+  if (d.kind === 'shortcut') {
+    const p = sim.progress.projects.find((x) => x.id === d.data?.project); // 대상 사업
+    if (optionId === 'rush' && p) {
+      p.turnsLeft = Math.max(1, Math.round(p.turnsLeft * 0.6)); // 남은 기간 40% 단축
+      sim.seeds.push({ id: newId('s'), kind: 'shoddy', due: turn + 4 + Math.floor(random() * 6), unit: p.unit, origin: entry.id, power: 12, text: `「${p.name}」에서 부실 시공 사고가 났다.` }); // 부실 씨앗 (4~9턴 뒤)
+      if (random() < 0.4) sim.seeds.push({ id: newId('s'), kind: 'corruption', due: turn + 3 + Math.floor(random() * 6), unit: p.unit, origin: entry.id, power: 10, text: `「${p.name}」 공기 단축 과정의 업체 특혜 의혹이 보도됐다.` }); // 40%: 비리 씨앗도
+      return [`「${p.name}」 공기를 단축했다. 완공이 빨라진다.`]; // 알림
+    }
+    return ['예정대로 진행한다.']; // 알림
+  }
+  return []; // 다른 종류는 각 규칙 파일에서 처리
+}
+
+// ── 씨앗 터뜨리기 (지연된 청구서) ──
+export function triggerSeeds(sim: Sim, ctx: SimContext): string[] {
+  const turn = sim.nation.turn; // 지금 턴
+  const out: string[] = []; // 알림
+  const due = sim.seeds.filter((s) => s.due <= turn); // 때가 된 씨앗
+  sim.seeds = sim.seeds.filter((s) => s.due > turn); // 남은 씨앗
+  for (const s of due) {
+    record(sim.chronicle, { turn, kind: 'seed', unit: s.unit, causes: [s.origin], text: s.text, big: true }); // 연대기 (원인 = 씨앗을 심은 결정)
+    if (s.unit) {
+      shiftTruth(sim.opinion[s.unit], -s.power); // 지역 민심 크게 하락
+      sim.opinion[s.unit].impact = 100; // 사건 영향 표시
+      for (const nb of ctx.unitNeighbors(s.unit)) shiftTruth(sim.opinion[nb], -s.power / 3); // 이웃도 조금 하락
+    }
+    if (s.kind === 'coverup') sim.nation.stats.support = clamp(sim.nation.stats.support - 6); // 은폐 발각: 피해가 몇 배 (정부 지지율 큰 하락)
+    if (s.kind === 'corruption') {
+      sim.progress.player.organization = Math.max(0, sim.progress.player.organization - 8); // 비리: 내 조직력 하락
+      sim.progress.player.homeUnits.forEach((u) => shiftTruth(sim.opinion[u], -6)); // 내 지역 민심 하락
+    }
+    out.push(`💥 ${s.text} (📜 연대기에서 되짚기)`); // 알림
+  }
+  return out; // 알림 반환
+}
+
+// ── 신문: 큰 기사 + 전조(작은 기사) ──
+export function makeNews(sim: Sim, ctx: SimContext, messages: string[], random: () => number): void {
+  const big = messages.map((m) => ({ headline: m.replace(/^[^가-힣「]+/, ''), small: false })); // 이번 턴 사건 = 큰 기사 (앞 기호 떼기)
+  const hints = Object.entries(sim.opinion)
+    .filter(([, o]) => o.fuel > 32) // 불만이 꽤 쌓인 곳
+    .sort(() => random() - 0.5) // 섞기
+    .slice(0, 3) // 최대 3곳
+    .map(([u]) => ({
+      headline: pick(['주민 농성 사흘째', '상인회 집회 예고', '온라인 서명 1천 명 넘어', '구청 앞 1인 시위', '맘카페 성토 글 잇따라'], random) + ` (${ctx.unitName(u)})`, // 작은 기사 문구
+      small: true, unit: u, // 하단 작은 기사 (전조)
+    }));
+  sim.news = [...big, ...hints]; // 이번 턴 신문
+}

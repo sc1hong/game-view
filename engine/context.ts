@@ -28,9 +28,13 @@ export interface ContextLabel {
 
 // 주변국 배경 데이터 묶음
 export interface ContextMap {
-  countries: FeatureCollection<Geometry, ContextProps>; // 주변국 도형
-  labels: ContextLabel[]; // 주변국 이름표
+  countries: FeatureCollection<Geometry, ContextProps>; // 주변국 도형 (북한 제외)
+  north: FeatureCollection<Geometry, ContextProps>; // 북한 도형 (별도 레이어: 나중에 정보 안개 · 특구 · 국경 변화 표현용)
+  labels: ContextLabel[]; // 주변국 이름표 (북한 포함)
 }
+
+// 북한은 회색 배경이 아니라 따로 다룬다 (데이터 속 영어 이름)
+const NORTH_ID = 'North Korea';
 
 // 보여줄 주변국: 데이터 속 영어 이름 → 한국어 이름, 이름표 위치
 // (남한은 engine/world.ts의 시도 데이터로 그리므로 여기서는 빼놓음)
@@ -48,15 +52,16 @@ export function createContext(): ContextMap {
   const topo = worldData as unknown as Topology; // JSON을 topojson 타입으로 취급
   const all = feature(topo, topo.objects.countries as GeometryCollection) as FeatureCollection<Geometry, { name: string }>; // 세계 전체 → GeoJSON
 
-  const countries: FeatureCollection<Geometry, ContextProps> = {
-    type: 'FeatureCollection', // GeoJSON 형식 표시
-    features: all.features
-      .filter((f) => f.properties.name in NEIGHBORS) // 주변국 표에 있는 나라만 남기기
-      .map((f) => ({
-        ...f, // 원래 도형 그대로
-        properties: { id: f.properties.name, name: NEIGHBORS[f.properties.name].name }, // 한국어 이름 붙이기
-      })),
-  };
+  const picked = all.features
+    .filter((f) => f.properties.name in NEIGHBORS) // 주변국 표에 있는 나라만 남기기
+    .map((f) => ({
+      ...f, // 원래 도형 그대로
+      properties: { id: f.properties.name, name: NEIGHBORS[f.properties.name].name }, // 한국어 이름 붙이기
+    }));
+
+  // 북한 / 나머지 주변국 나누기
+  const countries: FeatureCollection<Geometry, ContextProps> = { type: 'FeatureCollection', features: picked.filter((f) => f.properties.id !== NORTH_ID) }; // 북한 제외
+  const north: FeatureCollection<Geometry, ContextProps> = { type: 'FeatureCollection', features: picked.filter((f) => f.properties.id === NORTH_ID) }; // 북한만
 
   const labels: ContextLabel[] = Object.entries(NEIGHBORS).map(([id, n]) => ({
     id, // 나라 ID
@@ -64,5 +69,5 @@ export function createContext(): ContextMap {
     lngLat: n.label, // 이름표 위치
   }));
 
-  return { countries, labels }; // 배경 데이터 반환
+  return { countries, north, labels }; // 배경 데이터 반환
 }

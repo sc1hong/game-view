@@ -1,8 +1,12 @@
 // ─────────────────────────────────────────────
 // view/map.ts
-// 지도 그리기 (MapLibre GL JS 사용, 2D)
+// 지도 그리기 (MapLibre GL JS 사용, 2D + 지형 음영)
 // 다른 코드는 아래 MapView 기능 목록만 사용한다
 // → 3D나 게임엔진으로 바꿀 때는 MapView 기능만 똑같이 만들어 주면 된다
+//
+// 그림 층 순서 (아래 → 위):
+//   바다 → 위성 사진 → 주변국 → 북한 → 시도 채우기 → 내 영토 채우기 → 지형 음영(DEM)
+//   → 시군구 선 → 시도 선 → 내 영토 국경선 → 선택 강조(시도, 시군구)
 // ─────────────────────────────────────────────
 
 // MapLibre 지도 라이브러리 (무료, 오픈소스)
@@ -23,20 +27,54 @@ export interface MapLabel {
   minor?: boolean; // true면 멀리서 볼 때 숨김
 }
 
-// 이 확대 단계보다 멀리서 보면 작은 지역 이름표를 숨김
+// 이 확대 단계보다 멀리서 보면 작은 시도(광역시) 이름표를 숨김
 const MINOR_LABEL_ZOOM = 6.5;
+// 이 확대 단계부터 시군구 이름표를 보여줌 (그 전에는 너무 빽빽함)
+const UNIT_LABEL_ZOOM = 8;
 
 // 지도 화면이 제공하는 기능 목록 (지도 라이브러리와 상관없는 약속)
 export interface MapView {
   ready: Promise<void>; // 지도 준비가 끝나면 완료되는 신호
   setContext(fc: FeatureCollection, labels: MapLabel[]): void; // 주변국 배경 그리기 (클릭 안 됨)
-  setRegions(fc: FeatureCollection<Geometry, { id: string }>): void; // 전체 지역 그리기
-  setLabels(labels: MapLabel[]): void; // 지역 이름표 그리기
+  setNorth(fc: FeatureCollection): void; // 북한 레이어 그리기 (나중에 정보 안개 · 국경 변화용)
+  setRegions(fc: FeatureCollection<Geometry, { id: string }>): void; // 시도 그리기 (게임 규칙 단위)
+  setUnits(fc: FeatureCollection<Geometry, { id: string }>, labels: MapLabel[]): void; // 시군구 그리기 (클릭 단위)
+  setLabels(labels: MapLabel[]): void; // 시도 이름표 그리기
   setTerritory(shape: Feature | null, color: string): void; // 내 영토 그리기 (색 포함)
-  setCandidates(ids: string[]): void; // 통합 후보(이웃) 지역 강조
+  setCandidates(ids: string[]): void; // 재통합 후보 시도 강조
+  setSelection(unitId: string | null, regionId: string | null): void; // 선택한 시군구 + 소속 시도 강조
+  setHome(unitIds: string[]): void; // 내 영역 하이라이트 (V-25: 금색 테두리 + 빗금, 나머지는 살짝 어둡게)
+  flyTo(lngLat: [number, number], zoom: number): void; // 지도를 그 위치로 부드럽게 이동
+  setUnitValues(values: Record<string, number | null> | null, ramp: Ramp): void; // 지도 모드: 시군구마다 값으로 색칠 (null = 끄기)
+  setHarm(unitIds: string[]): void; // 님비 피해 범위 표시 (V-12)
+  setMarkers(markers: MapMarker[]): void; // 사업 위치 · 시위 현수막 등 지도 위 표시
+  setDongs(fc: FeatureCollection<Geometry, { id: string }>): void; // 읍면동 경계 (5단계)
+  setDongLabels(labels: MapLabel[]): void; // 읍면동 이름표 (선택 · 내 지역 안만)
+  setPicking(on: boolean): void; // 위치 고르기 모드 (시설 배치 시 커서 바뀜)
+  onZoom(handler: (zoom: number) => void): void; // 확대 단계가 바뀔 때 실행할 함수 등록
+  onAnyClick(handler: () => void): void; // 지도 어디든 눌렀을 때 (서랍 닫기용)
+  setRightInset(px: number, center: [number, number] | null): void; // 서랍에 가려진 오른쪽만큼 여백 주고, center를 남은 빈 곳 가운데로 부드럽게 이동 (V-42)
   setBasemap(kind: Basemap): void; // 배경 지도 바꾸기
-  onRegionClick(handler: (id: string) => void): void; // 지역 클릭 시 실행할 함수 등록
+  onUnitClick(handler: (unitId: string, dongId: string | null) => void): void; // 시군구 클릭 시 실행할 함수 등록 (확대 시 읍면동 코드도)
 }
+
+// 지도 모드 색 종류: 여론(빨강~초록) / 열기(옅은 노랑~진한 주홍) / 범주(있음 · 없음)
+export type Ramp = 'opinion' | 'heat' | 'category';
+
+// 지도 위 표시 하나 (사업 = 쪽빛 원, 현수막 = 시위 · 민원)
+export interface MapMarker {
+  kind: 'project' | 'banner'; // 종류
+  lngLat: [number, number]; // 위치
+  text: string; // 글자 (사업 = 한 글자, 현수막 = 짧은 구호)
+  title?: string; // 마우스를 올리면 보이는 설명
+}
+
+// 지도 모드별 색 규칙 (feature-state 'v' 값 → 색)
+const RAMP_COLORS: Record<Ramp, unknown> = {
+  opinion: ['interpolate', ['linear'], ['coalesce', ['feature-state', 'v'], 50], 20, '#b8483a', 40, '#e0a46a', 50, '#efe6c8', 60, '#9cc59a', 80, '#3f8a5a'], // 낮음 빨강 → 중간 미색 → 높음 초록
+  heat: ['interpolate', ['linear'], ['coalesce', ['feature-state', 'v'], 0], 0, '#f4efe6', 30, '#f0c98a', 60, '#e07a43', 100, '#a8321f'], // 0 한지색 → 100 진한 주홍
+  category: ['interpolate', ['linear'], ['coalesce', ['feature-state', 'v'], 0], 0, '#efe8da', 1, '#2f4a6d'], // 0 = 없음, 1 = 있음 (쪽빛)
+};
 
 // 지도 화면을 만들 때 넘기는 설정
 export interface MapOptions {
@@ -55,23 +93,63 @@ const SATELLITE = {
   maxzoom: 14, // 이 단계보다 더 확대하면 마지막 단계 사진을 늘려서 보여줌
 };
 
-// 배경 지도별로 바뀌는 그림 설정 (위성일 때는 사진이 보이도록 색을 옅게)
-const BASEMAP_PAINT: Record<Basemap, { regionOpacity: number; territoryOpacity: number; lineColor: string; candidateColor: string; contextOpacity: number; contextLine: string }> = {
-  plain: { regionOpacity: 1, territoryOpacity: 0.85, lineColor: '#8a8a8a', candidateColor: '#c9b3ec', contextOpacity: 1, contextLine: '#a0a0a0' }, // 민무늬: 진하게
-  satellite: { regionOpacity: 0, territoryOpacity: 0.35, lineColor: '#ffffff', candidateColor: '#b48ef0', contextOpacity: 0, contextLine: '#dddddd' }, // 위성: 옅게, 흰 경계선
+// 지형 고도(DEM) 타일 설정: AWS Terrain Tiles (Terrarium 형식, 무료, API 키 불필요)
+// 색으로 고도를 담은 PNG 조각 → MapLibre가 그림자(음영)를 계산해서 산맥이 입체적으로 보임
+const DEM = {
+  tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], // 타일 주소
+  attribution: 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank">AWS Terrain Tiles</a> (Mapzen · SRTM 등)', // 출처 표시
+  maxzoom: 12, // 이 단계까지 받아옴 (더 확대하면 늘려서 사용)
 };
 
-// 기본 스타일: 바다색 배경 + 위성 사진 층(처음엔 숨김)
+// 경계 데이터 출처 (admdongkor CC BY 4.0 + SGIS 공공누리 제1유형: 둘 다 표시 필수)
+const BOUNDARY_ATTRIBUTION = '경계: <a href="https://sgis.kostat.go.kr" target="_blank">통계청 SGIS</a>(공공누리 제1유형) · <a href="https://github.com/vuski/admdongkor" target="_blank">vuski/admdongkor</a>(CC BY 4.0)';
+
+// 배경 지도별로 바뀌는 그림 설정 (위성일 때는 사진이 보이도록 색을 옅게)
+const BASEMAP_PAINT: Record<Basemap, {
+  regionOpacity: number; // 시도 채우기 진하기
+  territoryOpacity: number; // 내 영토 채우기 진하기
+  lineColor: string; // 시도 경계선 색
+  unitLine: string; // 시군구 경계선 색
+  candidateColor: string; // 재통합 후보 색
+  contextOpacity: number; // 주변국 채우기 진하기
+  contextLine: string; // 주변국 국경선 색
+  hillshade: boolean; // 지형 음영 표시 여부
+}> = {
+  plain: { regionOpacity: 1, territoryOpacity: 1, lineColor: '#2b2a27', unitLine: 'rgba(43,42,39,0.3)', candidateColor: '#c9b3ec', contextOpacity: 1, contextLine: '#b9ae9a', hillshade: true }, // 민무늬: 한지색 바탕 + 먹선 + 음영 (임시 테마)
+  satellite: { regionOpacity: 0, territoryOpacity: 0.3, lineColor: '#ffffff', unitLine: 'rgba(255,255,255,0.45)', candidateColor: '#b48ef0', contextOpacity: 0, contextLine: '#dddddd', hillshade: false }, // 위성: 옅게 (사진에 이미 지형이 보이므로 음영 끔)
+};
+
+// 기본 스타일: 바다색 배경 + 위성 사진 층(처음엔 숨김) + 지형 고도 데이터
 const STYLE: StyleSpecification = {
   version: 8, // MapLibre 스타일 버전 (항상 8)
   sources: {
     satellite: { type: 'raster', tiles: SATELLITE.tiles, tileSize: 256, attribution: SATELLITE.attribution, maxzoom: SATELLITE.maxzoom }, // 위성 사진 출처
+    dem: { type: 'raster-dem', tiles: DEM.tiles, tileSize: 256, encoding: 'terrarium', attribution: DEM.attribution, maxzoom: DEM.maxzoom }, // 지형 고도 출처
   },
   layers: [
-    { id: 'ocean', type: 'background', paint: { 'background-color': '#b9d6e8' } }, // 바다색 배경
+    { id: 'ocean', type: 'background', paint: { 'background-color': '#c9d9d3' } }, // 바다색 배경 (임시 테마: 시안의 옅은 청자색)
     { id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' } }, // 위성 사진 층 (처음엔 숨김)
   ],
 };
+
+// "후보이면 A, 아니면 B" 꼴의 색/값 규칙을 만드는 도구 (feature-state 'candidate' 기준)
+const byCandidate = (yes: string | number, no: string | number) =>
+  ['case', ['boolean', ['feature-state', 'candidate'], false], yes, no] as unknown as string; // MapLibre 표현식 (타입은 단순화)
+
+// 빗금 무늬 그림 만들기 (12×12 픽셀, 대각선 한 줄) → 내 영역 채우기용
+function makeHatch(): { width: number; height: number; data: Uint8Array } {
+  const size = 12; // 한 칸 크기 (픽셀)
+  const data = new Uint8Array(size * size * 4); // 픽셀마다 빨강 · 초록 · 파랑 · 투명도 4칸
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const onLine = (x + y) % size < 2; // 대각선 위의 점이면 true (굵기 2픽셀)
+      const i = (y * size + x) * 4; // 이 픽셀의 시작 위치
+      data[i] = 224; data[i + 1] = 138; data[i + 2] = 0; // 주황 금색 (#e08a00)
+      data[i + 3] = onLine ? 160 : 0; // 선 위면 반투명, 아니면 완전 투명
+    }
+  }
+  return { width: size, height: size, data }; // MapLibre addImage 형식
+}
 
 // MapLibre로 MapView 만들기
 export function createMapView(container: HTMLElement, options: MapOptions): MapView {
@@ -81,17 +159,28 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
     center: options.center, // 처음 보는 위치
     zoom: options.zoom, // 처음 확대 정도
     renderWorldCopies: false, // 세계지도를 옆으로 반복해서 그리지 않음
+    attributionControl: { compact: true }, // 출처 표시를 ⓘ 버튼으로 접어 두기 (누르면 펼쳐짐, 출처 표시 의무는 유지)
   });
   map.addControl(new maplibregl.NavigationControl(), 'top-left'); // 확대/축소 버튼 추가
 
-  // 확대 정도에 따라 작은 지역 이름표 숨기기/보이기
-  const updateZoomClass = () => container.classList.toggle('zoomed-out', map.getZoom() < MINOR_LABEL_ZOOM); // 멀리서 보면 zoomed-out 표시
+  // 확대 정도에 따라 이름표 숨기기/보이기 (CSS 클래스로 처리)
+  const updateZoomClass = () => {
+    container.classList.toggle('zoomed-out', map.getZoom() < MINOR_LABEL_ZOOM); // 멀리서 보면 광역시 이름표 숨김
+    container.classList.toggle('show-units', map.getZoom() >= UNIT_LABEL_ZOOM); // 가까이 보면 시군구 이름표 표시
+  };
   map.on('zoom', updateZoomClass); // 확대/축소할 때마다 확인
   updateZoomClass(); // 처음 한 번 확인
 
   let prevCandidates: string[] = []; // 이전에 강조했던 후보 (강조 해제용)
-  let markers: maplibregl.Marker[] = []; // 지금 지도에 붙어 있는 시도 이름표들
-  let contextMarkers: maplibregl.Marker[] = []; // 지금 지도에 붙어 있는 주변국 이름표들
+  let prevSelection: { unit: string | null; region: string | null } = { unit: null, region: null }; // 이전 선택 (해제용)
+  let prevHome: string[] = []; // 이전 내 영역 (해제용)
+  let prevValues: string[] = []; // 이전에 색칠한 시군구 (해제용)
+  let prevHarm: string[] = []; // 이전 피해 범위 (해제용)
+  let markerObjs: maplibregl.Marker[] = []; // 사업 · 현수막 표시들
+  let dongMarkers: maplibregl.Marker[] = []; // 읍면동 이름표들
+  let regionMarkers: maplibregl.Marker[] = []; // 시도 이름표들
+  let unitMarkers: maplibregl.Marker[] = []; // 시군구 이름표들
+  let contextMarkers: maplibregl.Marker[] = []; // 주변국 이름표들
 
   // 이름표(HTML 상자)를 지도에 붙이는 도구 (글꼴 서버 없이 한글 표시 가능)
   const addLabel = (l: MapLabel, className: string) => {
@@ -102,66 +191,118 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
   };
 
   // 지도 로딩이 끝나면 레이어(그림 층)들을 준비
+  // 'load'(지형 타일 등 외부 데이터까지 다 받은 뒤) 대신 'style.load'(스타일만 준비되면)에 레이어를 올림
+  // → 외부 타일 서버가 느려도 시군구 · 영토가 먼저 그려짐
   const ready = new Promise<void>((resolve) => {
-    map.on('load', () => {
-      // 데이터 출처 0: 주변국 배경
-      map.addSource('context', { type: 'geojson', data: EMPTY });
-      // 데이터 출처 1: 모든 지역 (promoteId = 속성 id를 지역 구분 번호로 사용)
-      map.addSource('regions', { type: 'geojson', data: EMPTY, promoteId: 'id' });
+    map.once('style.load', () => {
+      // ── 데이터 출처 ──
+      map.addSource('context', { type: 'geojson', data: EMPTY }); // 주변국
+      map.addSource('north', { type: 'geojson', data: EMPTY, promoteId: 'id' }); // 북한 (나중에 feature-state로 안개 · 특구 표시)
+      map.addSource('regions', { type: 'geojson', data: EMPTY, promoteId: 'id', attribution: BOUNDARY_ATTRIBUTION }); // 시도 (경계 출처 표시)
+      map.addSource('units', { type: 'geojson', data: EMPTY, promoteId: 'id' }); // 시군구
+      map.addSource('territory', { type: 'geojson', data: EMPTY }); // 내 영토 (합쳐진 도형 하나)
 
-      // 층 0-a: 주변국 채우기 (회색, 게임 대상이 아님을 표시)
-      map.addLayer({
-        id: 'context-fill', // 층 이름
-        type: 'fill', // 면 채우기
-        source: 'context', // 데이터 출처
-        paint: { 'fill-color': '#d9d6cf' }, // 옅은 회색
-      });
-      // 층 0-b: 주변국 국경선
-      map.addLayer({
-        id: 'context-line', // 층 이름
-        type: 'line', // 선
-        source: 'context', // 데이터 출처
-        paint: { 'line-color': '#a0a0a0', 'line-width': 0.8 }, // 회색 선
-      });
-      // 데이터 출처 2: 내 영토 (합쳐진 도형 하나)
-      map.addSource('territory', { type: 'geojson', data: EMPTY });
+      // ── 주변국 ──
+      map.addLayer({ id: 'context-fill', type: 'fill', source: 'context', paint: { 'fill-color': '#e2dccf' } }); // 옅은 회갈색 채우기 (임시 테마)
+      map.addLayer({ id: 'context-line', type: 'line', source: 'context', paint: { 'line-color': '#a0a0a0', 'line-width': 0.8 } }); // 회색 국경선
 
-      // 층 1: 지역 채우기 (후보 지역이면 연보라색, 아니면 베이지색)
-      // 내 영토 색(빨강~노랑~초록)과 헷갈리지 않게 후보는 보라 계열 사용
+      // ── 북한 (별도 레이어) ──
+      map.addLayer({ id: 'north-fill', type: 'fill', source: 'north', paint: { 'fill-color': '#cfcac0', 'fill-opacity': 0.9 } }); // 주변국보다 약간 진한 회색
+      map.addLayer({ id: 'north-line', type: 'line', source: 'north', paint: { 'line-color': '#7a6f5f', 'line-width': 1.2, 'line-dasharray': [3, 2] } }); // 점선 (휴전선 느낌)
+
+      // ── 시도 채우기 (재통합 후보면 연보라, 아니면 베이지) ──
+      map.addLayer({ id: 'regions-fill', type: 'fill', source: 'regions', paint: { 'fill-color': byCandidate('#c9b3ec', '#d9cfbd') } });
+
+      // ── 내 영토 채우기 (색은 setTerritory에서 바꿈) ──
+      map.addLayer({ id: 'territory-fill', type: 'fill', source: 'territory', paint: { 'fill-color': '#4caf50', 'fill-opacity': 0.8 } });
+
+      // ── 지형 음영 (DEM): 색 위에 그림자를 얹어서 산맥이 보이게 ──
       map.addLayer({
-        id: 'regions-fill', // 층 이름
-        type: 'fill', // 면 채우기
-        source: 'regions', // 데이터 출처
+        id: 'hillshade', // 층 이름
+        type: 'hillshade', // 지형 음영
+        source: 'dem', // 고도 데이터
         paint: {
-          'fill-color': ['case', ['boolean', ['feature-state', 'candidate'], false], '#c9b3ec', '#ece6d6'], // 후보 여부로 색 결정
+          'hillshade-exaggeration': 0.45, // 음영 강도 (0~1)
+          'hillshade-shadow-color': 'rgba(40,30,20,0.55)', // 그림자 색 (반투명 갈색)
+          'hillshade-highlight-color': 'rgba(255,255,255,0.25)', // 밝은 면 색 (반투명 흰색)
+          'hillshade-accent-color': 'rgba(40,30,20,0.3)', // 골짜기 강조 색
         },
       });
-      // 층 2: 내 영토 채우기 (색은 setTerritory에서 바꿈)
+
+      // ── 시군구: 투명 채우기(클릭 받기용) + 얇은 경계선 ──
+      map.addLayer({ id: 'units-fill', type: 'fill', source: 'units', paint: { 'fill-color': '#000', 'fill-opacity': 0 } }); // 안 보이지만 클릭은 받음
+      map.addLayer({ id: 'units-line', type: 'line', source: 'units', paint: { 'line-color': 'rgba(60,60,60,0.35)', 'line-width': 0.5 } }); // 얇은 선
+
+      // ── 지도 모드 색칠 (여론 · 진짜 민심 · 사건 영향 · 산업): 기본 모드에서는 숨김 ──
       map.addLayer({
-        id: 'territory-fill', // 층 이름
-        type: 'fill', // 면 채우기
-        source: 'territory', // 데이터 출처
-        paint: { 'fill-color': '#4caf50', 'fill-opacity': 0.85 }, // 기본 초록, 약간 투명
-      });
-      // 층 3: 지역 경계선 (영토 색 위에 보이도록 영토 채우기 다음에 그림)
-      map.addLayer({
-        id: 'regions-line', // 층 이름
-        type: 'line', // 선
-        source: 'regions', // 데이터 출처
-        paint: { 'line-color': '#8a8a8a', 'line-width': 0.8 }, // 회색 얇은 선
-      });
-      // 층 4: 내 영토 국경선 (굵게)
-      map.addLayer({
-        id: 'territory-line', // 층 이름
-        type: 'line', // 선
-        source: 'territory', // 데이터 출처
-        paint: { 'line-color': '#1f1f1f', 'line-width': 2.5 }, // 검정 굵은 선
+        id: 'units-data', type: 'fill', source: 'units', layout: { visibility: 'none' }, // 처음엔 숨김
+        paint: {
+          'fill-color': RAMP_COLORS.opinion as string, // 색 규칙 (모드마다 바꿈)
+          'fill-opacity': ['case', ['==', ['feature-state', 'v'], null], 0.15, 0.85], // 값이 없는 곳(조사 안 한 곳 등)은 옅게
+        },
       });
 
-      // 지역 위에 마우스를 올리면 손가락 모양 커서
-      map.on('mouseenter', 'regions-fill', () => (map.getCanvas().style.cursor = 'pointer'));
-      // 지역에서 벗어나면 기본 커서
-      map.on('mouseleave', 'regions-fill', () => (map.getCanvas().style.cursor = ''));
+      // ── 읍면동 (5단계: 크게 확대하면 보임) ──
+      map.addSource('dongs', { type: 'geojson', data: EMPTY, promoteId: 'id' }); // 읍면동 데이터 (확대 시 채움)
+      map.addLayer({ id: 'dongs-fill', type: 'fill', source: 'dongs', minzoom: 9.5, paint: { 'fill-color': '#000', 'fill-opacity': 0 } }); // 클릭 받기용 (투명)
+      map.addLayer({ id: 'dongs-line', type: 'line', source: 'dongs', minzoom: 9.5, paint: { 'line-color': 'rgba(43,42,39,0.35)', 'line-width': 0.6, 'line-dasharray': [2, 1] } }); // 점선 경계
+
+      // ── 님비 피해 범위 (V-12): 주홍 빗금 느낌의 테두리 ──
+      map.addLayer({
+        id: 'units-harm', type: 'line', source: 'units', // 피해 범위 테두리
+        paint: { 'line-color': '#c8402f', 'line-width': ['case', ['boolean', ['feature-state', 'harm'], false], 2.5, 0], 'line-dasharray': [1.5, 1] }, // 피해 지역만 주홍 점선
+      });
+      map.addLayer({
+        id: 'units-harm-fill', type: 'fill', source: 'units', // 피해 범위 옅은 채우기
+        paint: { 'fill-color': '#c8402f', 'fill-opacity': ['case', ['boolean', ['feature-state', 'harm'], false], 0.15, 0] }, // 피해 지역만 옅은 주홍
+      });
+
+      // ── 내 영역 하이라이트 (V-25) ──
+      map.addImage('hatch', makeHatch()); // 빗금 무늬 그림 등록
+      // 내 영역 밖은 살짝 어둡게 (권한 밖 표시, 채우기 색 대신 그림자만)
+      map.addLayer({
+        id: 'units-dim', type: 'fill', source: 'units', // 시군구마다 어둡게 덮기
+        paint: { 'fill-color': '#1a1a1a', 'fill-opacity': ['case', ['boolean', ['feature-state', 'home'], false], 0, 0.18] }, // 내 영역은 0, 나머지는 0.18
+      });
+      // 내 영역 옅은 빗금
+      map.addLayer({
+        id: 'units-home-hatch', type: 'fill', source: 'units', // 빗금 채우기
+        paint: { 'fill-pattern': 'hatch', 'fill-opacity': ['case', ['boolean', ['feature-state', 'home'], false], 0.6, 0] }, // 내 영역만 보이게
+      });
+      // 내 영역 빛나는 테두리 (넓고 흐린 선 = 빛 번짐)
+      map.addLayer({
+        id: 'units-home-glow', type: 'line', source: 'units', // 바깥 빛
+        paint: { 'line-color': '#ffb300', 'line-blur': 4, 'line-width': ['case', ['boolean', ['feature-state', 'home'], false], 9, 0], 'line-opacity': 0.55 }, // 내 영역만 9px 흐린 금색
+      });
+
+      // ── 시도 경계선 · 내 영토 국경선 ──
+      map.addLayer({ id: 'regions-line', type: 'line', source: 'regions', paint: { 'line-color': '#6f6f6f', 'line-width': 1.2 } }); // 시도 선
+      map.addLayer({ id: 'territory-line', type: 'line', source: 'territory', paint: { 'line-color': '#1f1f1f', 'line-width': 2.5 } }); // 영토 국경선 (굵게)
+
+      // 내 영역 선명한 테두리 (국경선보다 위에 그려서 항상 보이게)
+      map.addLayer({
+        id: 'units-home-line', type: 'line', source: 'units', // 안쪽 선
+        paint: { 'line-color': '#e08a00', 'line-width': ['case', ['boolean', ['feature-state', 'home'], false], 3, 0] }, // 내 영역만 3px 주황 금색
+      });
+
+      // ── 선택 강조: 소속 시도(파란 굵은 선) + 선택 시군구(노란 채우기 + 선) ──
+      map.addLayer({
+        id: 'regions-selected', type: 'line', source: 'regions', // 선택된 시도 테두리
+        paint: { 'line-color': '#1e6fd9', 'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 3, 0] }, // 선택된 것만 3px
+      });
+      map.addLayer({
+        id: 'units-selected-fill', type: 'fill', source: 'units', // 선택된 시군구 채우기
+        paint: { 'fill-color': '#ffd400', 'fill-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 0.45, 0] }, // 선택된 것만 노란색
+      });
+      map.addLayer({
+        id: 'units-selected-line', type: 'line', source: 'units', // 선택된 시군구 테두리
+        paint: { 'line-color': '#b38f00', 'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 2, 0] }, // 선택된 것만 2px
+      });
+
+      // 시군구 위에 마우스를 올리면 손가락 모양 커서
+      map.on('mouseenter', 'units-fill', () => (map.getCanvas().style.cursor = 'pointer'));
+      // 시군구에서 벗어나면 기본 커서
+      map.on('mouseleave', 'units-fill', () => (map.getCanvas().style.cursor = ''));
 
       resolve(); // 준비 완료 신호
     });
@@ -170,19 +311,29 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
   return {
     ready, // 준비 신호
 
-    setRegions(fc) {
-      (map.getSource('regions') as GeoJSONSource).setData(fc); // 지역 데이터 교체
-    },
-
     setContext(fc, labels) {
       (map.getSource('context') as GeoJSONSource).setData(fc); // 주변국 데이터 교체
       contextMarkers.forEach((m) => m.remove()); // 기존 주변국 이름표 지우기
       contextMarkers = labels.map((l) => addLabel(l, 'context-label')); // 새 주변국 이름표 붙이기
     },
 
+    setNorth(fc) {
+      (map.getSource('north') as GeoJSONSource).setData(fc); // 북한 데이터 교체
+    },
+
+    setRegions(fc) {
+      (map.getSource('regions') as GeoJSONSource).setData(fc); // 시도 데이터 교체
+    },
+
+    setUnits(fc, labels) {
+      (map.getSource('units') as GeoJSONSource).setData(fc); // 시군구 데이터 교체
+      unitMarkers.forEach((m) => m.remove()); // 기존 시군구 이름표 지우기
+      unitMarkers = labels.map((l) => addLabel(l, 'unit-label')); // 새 시군구 이름표 붙이기
+    },
+
     setLabels(labels) {
-      markers.forEach((m) => m.remove()); // 기존 이름표 지우기
-      markers = labels.map((l) => addLabel(l, 'region-label')); // 새 시도 이름표 붙이기
+      regionMarkers.forEach((m) => m.remove()); // 기존 이름표 지우기
+      regionMarkers = labels.map((l) => addLabel(l, 'region-label')); // 새 시도 이름표 붙이기
     },
 
     setTerritory(shape, color) {
@@ -196,23 +347,99 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
       prevCandidates = ids; // 다음에 끌 수 있게 기억
     },
 
+    setSelection(unitId, regionId) {
+      if (prevSelection.unit) map.setFeatureState({ source: 'units', id: prevSelection.unit }, { selected: false }); // 이전 시군구 선택 해제
+      if (prevSelection.region) map.setFeatureState({ source: 'regions', id: prevSelection.region }, { selected: false }); // 이전 시도 선택 해제
+      if (unitId) map.setFeatureState({ source: 'units', id: unitId }, { selected: true }); // 새 시군구 선택
+      if (regionId) map.setFeatureState({ source: 'regions', id: regionId }, { selected: true }); // 새 시도 선택
+      prevSelection = { unit: unitId, region: regionId }; // 다음에 해제할 수 있게 기억
+    },
+
+    setHome(unitIds) {
+      for (const id of prevHome) map.setFeatureState({ source: 'units', id }, { home: false }); // 이전 내 영역 해제
+      for (const id of unitIds) map.setFeatureState({ source: 'units', id }, { home: true }); // 새 내 영역 표시
+      prevHome = unitIds; // 다음에 해제할 수 있게 기억
+    },
+
+    flyTo(lngLat, zoom) {
+      map.flyTo({ center: lngLat, zoom, duration: 1200 }); // 1.2초 동안 부드럽게 이동 · 확대
+    },
+
+    setUnitValues(values, ramp) {
+      for (const id of prevValues) map.setFeatureState({ source: 'units', id }, { v: null }); // 이전 값 지우기
+      if (!values) {
+        map.setLayoutProperty('units-data', 'visibility', 'none'); // 기본 모드: 색칠 숨김
+        prevValues = []; // 기록 비우기
+        return; // 끝
+      }
+      map.setPaintProperty('units-data', 'fill-color', RAMP_COLORS[ramp] as string); // 이 모드의 색 규칙
+      for (const [id, v] of Object.entries(values)) map.setFeatureState({ source: 'units', id }, { v }); // 시군구마다 값 넣기
+      prevValues = Object.keys(values); // 다음에 지울 수 있게 기억
+      map.setLayoutProperty('units-data', 'visibility', 'visible'); // 색칠 보이기
+    },
+
+    setHarm(unitIds) {
+      for (const id of prevHarm) map.setFeatureState({ source: 'units', id }, { harm: false }); // 이전 피해 범위 해제
+      for (const id of unitIds) map.setFeatureState({ source: 'units', id }, { harm: true }); // 새 피해 범위 표시
+      prevHarm = unitIds; // 기억
+    },
+
+    setMarkers(list) {
+      markerObjs.forEach((m) => m.remove()); // 기존 표시 지우기
+      markerObjs = list.map((mk) => {
+        const el = document.createElement('div'); // 표시용 HTML 상자
+        el.className = mk.kind === 'project' ? 'mk-project' : 'mk-banner'; // 사업 = 쪽빛 원, 현수막 = 한지 띠 (style.css)
+        el.textContent = mk.text; // 글자
+        if (mk.title) el.title = mk.title; // 마우스 올리면 설명
+        return new maplibregl.Marker({ element: el }).setLngLat(mk.lngLat).addTo(map); // 지도에 붙이기
+      });
+    },
+
+    setDongs(fc) {
+      (map.getSource('dongs') as GeoJSONSource).setData(fc); // 읍면동 데이터 넣기
+    },
+
+    setDongLabels(labels) {
+      dongMarkers.forEach((m) => m.remove()); // 기존 이름표 지우기
+      dongMarkers = labels.map((l) => addLabel(l, 'dong-label')); // 새 이름표 붙이기
+    },
+
+    setPicking(on) {
+      container.classList.toggle('picking', on); // 위치 고르기 모드 표시 (커서 바뀜)
+    },
+
+    onZoom(handler) {
+      map.on('zoomend', () => handler(map.getZoom())); // 확대/축소가 끝날 때마다
+    },
+
+    setRightInset(px, center) {
+      map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: px }, ...(center ? { center } : {}), duration: 280 }); // 여백을 바꾸면 지도 "가운데"가 남은 빈 곳 가운데로 (0.28초)
+    },
+
+    onAnyClick(handler) {
+      map.on('click', () => handler()); // 지도 아무 곳이나 누르면
+    },
+
     setBasemap(kind) {
       const p = BASEMAP_PAINT[kind]; // 이 배경에 맞는 그림 설정
       map.setLayoutProperty('satellite', 'visibility', kind === 'satellite' ? 'visible' : 'none'); // 위성 사진 보이기/숨기기
-      // 후보 지역은 위성일 때도 보이게: 후보면 투명도 0.55, 아니면 배경 설정값
-      map.setPaintProperty('regions-fill', 'fill-opacity', ['case', ['boolean', ['feature-state', 'candidate'], false], 0.55, p.regionOpacity]);
-      map.setPaintProperty('regions-fill', 'fill-color', ['case', ['boolean', ['feature-state', 'candidate'], false], p.candidateColor, '#ece6d6']); // 후보 색
+      map.setLayoutProperty('hillshade', 'visibility', p.hillshade ? 'visible' : 'none'); // 지형 음영 보이기/숨기기
+      map.setPaintProperty('regions-fill', 'fill-opacity', byCandidate(0.55, p.regionOpacity)); // 후보는 위성에서도 보이게 0.55
+      map.setPaintProperty('regions-fill', 'fill-color', byCandidate(p.candidateColor, '#d9cfbd')); // 후보 색
       map.setPaintProperty('territory-fill', 'fill-opacity', p.territoryOpacity); // 영토 투명도
-      map.setPaintProperty('regions-line', 'line-color', p.lineColor); // 경계선 색
+      map.setPaintProperty('regions-line', 'line-color', p.lineColor); // 시도 경계선 색
+      map.setPaintProperty('units-line', 'line-color', p.unitLine); // 시군구 경계선 색
       map.setPaintProperty('context-fill', 'fill-opacity', p.contextOpacity); // 주변국 채우기 (위성일 땐 투명 → 사진이 보임)
       map.setPaintProperty('context-line', 'line-color', p.contextLine); // 주변국 국경선 색
+      map.setPaintProperty('north-fill', 'fill-opacity', kind === 'satellite' ? 0.15 : 0.9); // 북한 채우기 (위성일 땐 거의 투명)
       container.classList.toggle('satellite', kind === 'satellite'); // 이름표 꾸미기 전환용 표시
     },
 
-    onRegionClick(handler) {
-      map.on('click', 'regions-fill', (e) => {
-        const id = e.features?.[0]?.properties?.id; // 클릭한 지역의 ID 꺼내기
-        if (typeof id === 'string') handler(id); // ID가 있으면 등록된 함수 실행
+    onUnitClick(handler) {
+      map.on('click', 'units-fill', (e) => {
+        const id = e.features?.[0]?.properties?.id; // 클릭한 시군구 코드 꺼내기
+        const dong = map.getZoom() >= 9.5 ? map.queryRenderedFeatures(e.point, { layers: ['dongs-fill'] })[0]?.properties?.id : null; // 크게 확대했으면 읍면동도
+        if (typeof id === 'string') handler(id, typeof dong === 'string' ? dong : null); // 코드가 있으면 등록된 함수 실행
       });
     },
   };
