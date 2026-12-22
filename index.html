@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- 웹 프로토타입의 첫 화면 (브라우저가 가장 먼저 여는 파일) -->
+<html lang="ko">
+  <head>
+    <!-- 한글이 깨지지 않게 문자 인코딩 지정 -->
+    <meta charset="UTF-8" />
+    <!-- 휴대폰 화면 폭에 맞게 표시 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 브라우저 탭에 보이는 제목 -->
+    <title>정치 지도 프로토타입</title>
+  </head>
+  <body>
+    <!-- 화면 전체를 감싸는 상자 -->
+    <div id="app">
+      <!-- 지도가 그려질 자리 (view/map.ts가 채움) -->
+      <div id="map"></div>
+      <!-- 지표 · 정책 카드 · 기록이 들어갈 자리 (view/panel.ts가 채움) -->
+      <aside id="panel"></aside>
+    </div>
+    <!-- 프로그램 시작 파일 불러오기 -->
+    <script type="module" src="/view/main.ts"></script>
+  </body>
+</html>

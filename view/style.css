@@ -1,0 +1,72 @@
+/* ─────────────────────────────────────────────
+   view/style.css
+   화면 배치와 꾸미기
+   ───────────────────────────────────────────── */
+
+/* 기본 여백 제거, 글꼴 지정 */
+html, body { margin: 0; height: 100%; font-family: 'Malgun Gothic', system-ui, sans-serif; }
+
+/* 전체 화면: 왼쪽 지도 + 오른쪽 패널 */
+#app { display: flex; height: 100vh; }
+
+/* 지도: 남는 공간 모두 차지 */
+#map { flex: 1; }
+
+/* 패널: 고정 폭, 내용이 길면 스크롤 */
+#panel { width: 340px; padding: 16px; overflow-y: auto; background: #fafafa; border-left: 1px solid #ddd; box-sizing: border-box; }
+
+/* 제목 크기 */
+#panel h1 { font-size: 18px; margin: 0 0 6px; }
+#panel h2 { font-size: 15px; margin: 18px 0 8px; }
+
+/* 안내 문구: 회색 작은 글씨 */
+.hint { color: #666; font-size: 13px; margin: 0 0 12px; }
+
+/* 지표 한 줄: 이름 | 막대 | 숫자 */
+.stat { display: grid; grid-template-columns: 80px 1fr 32px; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+/* 막대 바탕 */
+.bar { height: 10px; background: #e3e3e3; border-radius: 5px; overflow: hidden; }
+/* 막대 채워진 부분 */
+.bar span { display: block; height: 100%; background: #3d7bd9; transition: width 0.3s; }
+/* 숫자 오른쪽 정렬 */
+.value { text-align: right; }
+
+/* 정책 카드 목록 */
+.cards { display: grid; gap: 8px; }
+/* 정책 카드 하나 */
+.card { text-align: left; padding: 10px; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; }
+/* 카드에 마우스 올렸을 때 */
+.card:hover { border-color: #3d7bd9; background: #f0f6ff; }
+/* 카드 설명: 줄바꿈 후 회색 */
+.card small { display: block; color: #666; margin-top: 4px; }
+
+/* 기록 목록 */
+.log { padding-left: 18px; font-size: 12px; color: #444; }
+.log li { margin-bottom: 6px; }
+
+/* 휴대폰처럼 좁은 화면: 지도 위, 패널 아래로 배치 */
+@media (max-width: 700px) {
+  #app { flex-direction: column; }
+  #map { flex: none; height: 55vh; }
+  #panel { width: 100%; border-left: none; border-top: 1px solid #ddd; }
+}
+
+/* 지도 상자: 안에 버튼을 띄우기 위한 기준점 */
+#map { position: relative; }
+
+/* 배경 지도 전환 버튼 (지도 오른쪽 위) */
+.basemap-toggle { position: absolute; top: 10px; right: 10px; z-index: 2; padding: 6px 12px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+.basemap-toggle:hover { background: #f0f6ff; }
+
+/* 시도 이름표: 진한 글씨 + 흰 테두리(어떤 색 위에서도 읽히게) */
+.region-label { font-size: 12px; font-weight: 700; color: #222; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; pointer-events: none; white-space: nowrap; }
+
+/* 주변국 이름표: 크고 옅은 회색 (게임 대상이 아님을 표시) */
+.context-label { font-size: 15px; font-weight: 700; color: #8a8a8a; letter-spacing: 2px; text-shadow: 0 0 3px #fff; pointer-events: none; white-space: nowrap; }
+
+/* 위성 지도일 때 이름표: 흰 글씨 + 검은 그림자 (사진 위에서 잘 보이게) */
+#map.satellite .region-label { color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+#map.satellite .context-label { color: #eee; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+
+/* 멀리서 볼 때(zoomed-out) 작은 지역(광역시 · 세종) 이름표 숨기기 */
+#map.zoomed-out .region-label.minor { display: none; }
