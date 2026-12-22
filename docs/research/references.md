@@ -5,6 +5,11 @@
 > 우선순위: ★★★ 바로 참고 / ★★ 기능 설계할 때 / ★ 시간 나면
 > 2차 조사(시각 레퍼런스 게임 + 재미 연구): [visual-and-fun.md](visual-and-fun.md)
 > 3차 조사(근현대 정치사 사건 패턴): [history-events.md](history-events.md)
+> 아이디어(님비 · 핌피 + 북한): [ideas-nimby-north-korea.md](ideas-nimby-north-korea.md)
+> **아이디어 목록(세 갈래)은 [../ideas/](../ideas/README.md)에서 관리**
+> 사건 소재 목록(38개): [event-catalog.md](event-catalog.md)
+> 정책 기조 5쌍 10개: [policy-stances.md](policy-stances.md)
+> 지역 딜레마 득실표(144칸): [region-dilemmas.md](region-dilemmas.md)
 
 ---
 
