@@ -28,6 +28,8 @@ export interface ProgressPanelData {
   needs: Record<string, number>; // 시설 수요 (4단계)
   trade: TradeState; // 세계 무역 (5단계)
   unitName: (code: string) => string; // 시군구 코드 → 짧은 이름
+  stars?: number; // 시작 난이도 별 (G-44)
+  merit?: number; // 공적 배율
 }
 
 // 어떤 칸이 펼쳐져 있는지 기억 (다시 그려도 유지되게 바깥에 보관 + 브라우저에 저장)
@@ -100,6 +102,7 @@ export function renderProgressPanel(container: HTMLElement, d: ProgressPanelData
 
   container.innerHTML = `
     <div class="drawer-head serif">진행 <button class="drawer-close" title="닫기 (Esc)">✕</button></div>
+    ${d.stars ? `<div class="progress-diff">시작 난이도 <span class="diff-stars s${d.stars}">${'★'.repeat(d.stars)}${'☆'.repeat(5 - d.stars)}</span> <small class="muted">공적 ×${(d.merit ?? 1).toFixed(2)}</small></div>` : ''}
     <div class="progress-list">
       ${section('goals', '목표', p.goals.length, `<ul>${goals}</ul>`)}
       ${section('projects', '진행 중 사업', p.projects.length, `<ul>${projects || '<li><small>없음 · 시설 카드로 시작할 수 있어요</small></li>'}</ul>`)}

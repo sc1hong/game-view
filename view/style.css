@@ -461,3 +461,17 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 .start-foot { align-items: center; gap: 12px; }
 .seed { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--meok2); }
 .seed input { width: 110px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+
+/* 시작 화면 창 2개 + 난이도 카드 (G-44) */
+.start-foot { justify-content: space-between; } /* 이전 · 시드 · 시작 버튼 양 끝으로 */
+.start-foot button.start-next, .start-foot button.start-prev { padding: 8px 16px; border: 1px solid var(--meok); border-radius: 6px; background: #fff; cursor: pointer; } /* 다음 · 이전 버튼 */
+.start-foot button.start-next { background: var(--meok); color: #fff; } /* 다음 = 주 버튼 */
+.start-step { font-size: 12px; padding: 2px 8px; margin-right: 6px; border-radius: 10px; background: var(--meok); color: #fff; vertical-align: middle; } /* 1 / 2 표시 */
+.start-sub { margin: 0 0 8px; } /* 창 ② 위 요약 줄 */
+.diff-card { margin: 10px 0 4px; padding: 8px 12px; border: 1px solid #d8d4c8; border-radius: 8px; background: #faf8f2; } /* 난이도 카드 */
+.diff-card summary { cursor: pointer; display: flex; align-items: center; gap: 8px; } /* [시작 난이도] 버튼 줄 */
+.diff-stars { font-size: 16px; letter-spacing: 1px; color: #b08a2e; } /* 별 (금색) */
+.diff-stars.s4, .diff-stars.s5 { color: #a5432f; } /* 어려움 = 붉은 별 */
+.diff-reasons { margin: 8px 0 4px; padding-left: 20px; font-size: 13px; line-height: 1.6; } /* 이유 3줄 */
+.diff-reasons i { font-style: normal; display: inline-block; min-width: 64px; color: #6b675c; font-size: 12px; } /* 이유 이름표 */
+.progress-diff { padding: 6px 14px; font-size: 12.5px; border-bottom: 1px solid var(--line); } /* 진행 서랍 위 시작 난이도 줄 */

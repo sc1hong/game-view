@@ -273,7 +273,7 @@ async function start() {
     // 카드 손패
     renderHand($('hand'), { agendas: sim.hand.map((c) => ({ agenda: findAgenda(c.agenda)!, age: c.age, support: agendaSupport(c.agenda, c.age), base: agendaSupport(c.agenda, 0) })), facilities: FACILITIES, played: sim.playedCard, used: sim.agendaUsed, picking }, onAgenda, onFacility); // 손패 (의제 카드 · 시설 카드, 턴당 1장)
     // 오른쪽
-    renderProgressPanel($('right'), { progress: sim.progress, state: sim.nation, needs: sim.needs, trade: sim.trade, unitName }, locate, locateTag, () => setDrawer(false)); // 진행 서랍
+    renderProgressPanel($('right'), { progress: sim.progress, state: sim.nation, needs: sim.needs, trade: sim.trade, unitName, stars: sim.setup.stars, merit: sim.setup.merit }, locate, locateTag, () => setDrawer(false)); // 진행 서랍
     drawMenu(); // 메뉴 배지 갱신
     // 선택 상자
     renderSelection($('selection'), selectionInfo(), { onSetHome: setHome, onSurvey: survey, onPlace: place_ }); // 선택 정보

@@ -113,6 +113,8 @@ export interface SimSetup {
   origin: string; // 출신 ID
   stance: string; // 주 기조 ID
   stance2: string | null; // 보조 기조 ID (선택 안 함 = null)
+  stars?: number; // 시작 난이도 별 1~5 (G-44, 옛 세이브에는 없음)
+  merit?: number; // 공적 배율 (어려울수록 ↑, 없으면 1)
 }
 
 // engine이 core에 알려주는 공간 정보 (core는 지도를 모르므로 이 함수들로만 물어봄)
