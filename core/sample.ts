@@ -25,9 +25,9 @@ export const SAMPLE_PROGRESS: Progress = {
     { title: '골목 상권 살리기', kind: '지역 요청', progress: 0, note: '종로 상인회 요청' }, // 지역 요청
   ],
   projects: [
-    { id: 'p1', name: '공영주차장 신설', unit: '11110', progress: 0.6, turnsLeft: 3, risk: false }, // 종로구
-    { id: 'p2', name: '역세권 청년주택', unit: '11140', progress: 0.25, turnsLeft: 8, risk: true }, // 중구 (반대 기류 있음)
-    { id: 'p3', name: '산업단지 조성 (예산 지분)', unit: '41480', progress: 0.1, turnsLeft: 14, risk: false }, // 경기 파주시
+    { id: 'PJ-S01', name: '공영주차장 신설', unit: '11110', progress: 0.6, turnsLeft: 3, risk: false }, // 종로구
+    { id: 'PJ-S02', name: '역세권 청년주택', unit: '11140', progress: 0.25, turnsLeft: 8, risk: true }, // 중구 (반대 기류 있음)
+    { id: 'PJ-S03', name: '산업단지 조성 (예산 지분)', unit: '41480', progress: 0.1, turnsLeft: 14, risk: false }, // 경기 파주시
   ],
   agendas: [
     { title: '구 예산안 심사', dueIn: 2, unit: '11110' }, // 종로구

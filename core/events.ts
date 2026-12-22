@@ -16,9 +16,7 @@ import { shiftTruth } from './opinion';
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
 // 배열에서 무작위로 하나 고르기
 const pick = <T>(arr: T[], random: () => number): T => arr[Math.floor(random() * arr.length)];
-// ID 번호
-let idCounter = 0;
-const newId = (p: string) => `${p}${++idCounter}`;
+// (G-54) 안건 ID = 그 안건을 만든 연대기 기록 ID, 씨앗 ID = S- + 결정 기록 ID + 종류 → 저장 후에도 겹치지 않음
 
 // 성향별 측근 이름 찾기 (없으면 기본 이름)
 function aide(sim: Sim, role: string): string {
@@ -61,7 +59,7 @@ export function sparkProtests(sim: Sim, ctx: SimContext, random: () => number): 
       sim.opinion[u].impact = 80; // 사건 영향 표시
     }
     sim.decisions.push({
-      id: newId('d'), kind: 'protest', unit, origin: entry.id, // 결재 안건 만들기
+      id: entry.id, kind: 'protest', unit, origin: entry.id, // 결재 안건 만들기 (ID = 사건 기록 ID)
       title: big ? `시위 확산: ${where} 외 ${joined.length - 1}곳` : `${where} 주민 시위`,
       desc: '불만이 쌓인 곳에서 작은 계기로 시위가 터졌다. 대응 방식에 따라 가라앉을 수도, 더 번질 수도 있다.',
       options: [
@@ -92,7 +90,7 @@ export function rollIncidents(sim: Sim, ctx: SimContext, random: () => number): 
     const where = ctx.unitName(unit); // 지역 이름
     const entry = record(sim.chronicle, { turn, kind: 'event', unit, causes: [], text: `${where} 공사장에서 안전사고가 났다.` }); // 연대기
     sim.decisions.push({
-      id: newId('d'), kind: 'accident', unit, origin: entry.id, // 결재 안건
+      id: entry.id, kind: 'accident', unit, origin: entry.id, // 결재 안건 (ID = 사건 기록 ID)
       title: `${where} 공사장 안전사고`,
       desc: '부상자가 나왔다. 아직 언론은 모른다. 지금 밝힐지, 조용히 수습할지 정해야 한다.',
       options: [
@@ -113,7 +111,7 @@ export function rollIncidents(sim: Sim, ctx: SimContext, random: () => number): 
     const p = pick(longOnes, random); // 사업 하나 고르기
     const entry = record(sim.chronicle, { turn, kind: 'event', unit: p.unit, causes: [], text: `「${p.name}」 시공사가 공기 단축을 제안했다.` }); // 연대기
     sim.decisions.push({
-      id: newId('d'), kind: 'shortcut', unit: p.unit, origin: entry.id, // 결재 안건
+      id: entry.id, kind: 'shortcut', unit: p.unit, origin: entry.id, // 결재 안건 (ID = 사건 기록 ID)
       title: `「${p.name}」 공기 단축 제안`,
       desc: `시공사가 공사를 크게 앞당길 수 있다고 한다. 임기 안에 완공하면 내 공적이 된다. 남은 기간 ${p.turnsLeft}턴.`,
       options: [
@@ -155,7 +153,7 @@ export function resolveEventDecision(sim: Sim, ctx: SimContext, d: Decision, opt
       sim.nation.stats.support = clamp(sim.nation.stats.support - 1); // 정부 지지율 조금 하락
       return ['사고를 공개하고 조사를 지시했다. 비판 여론이 일었다.']; // 알림
     }
-    sim.seeds.push({ id: newId('s'), kind: 'coverup', due: turn + 2 + Math.floor(random() * 5), unit: d.unit, origin: entry.id, power: 14, text: `${ctx.unitName(d.unit)} 공사장 사고 은폐가 드러났다.` }); // 은폐: 숨은 씨앗 (2~6턴 뒤)
+    sim.seeds.push({ id: `S-${entry.id}-cover`, kind: 'coverup', due: turn + 2 + Math.floor(random() * 5), unit: d.unit, origin: entry.id, power: 14, text: `${ctx.unitName(d.unit)} 공사장 사고 은폐가 드러났다.` }); // 은폐: 숨은 씨앗 (2~6턴 뒤)
     return ['조용히 수습했다. 아직은 아무도 모른다.']; // 알림
   }
 
@@ -163,8 +161,8 @@ export function resolveEventDecision(sim: Sim, ctx: SimContext, d: Decision, opt
     const p = sim.progress.projects.find((x) => x.id === d.data?.project); // 대상 사업
     if (optionId === 'rush' && p) {
       p.turnsLeft = Math.max(1, Math.round(p.turnsLeft * 0.6)); // 남은 기간 40% 단축
-      sim.seeds.push({ id: newId('s'), kind: 'shoddy', due: turn + 4 + Math.floor(random() * 6), unit: p.unit, origin: entry.id, power: 12, text: `「${p.name}」에서 부실 시공 사고가 났다.` }); // 부실 씨앗 (4~9턴 뒤)
-      if (random() < 0.4) sim.seeds.push({ id: newId('s'), kind: 'corruption', due: turn + 3 + Math.floor(random() * 6), unit: p.unit, origin: entry.id, power: 10, text: `「${p.name}」 공기 단축 과정의 업체 특혜 의혹이 보도됐다.` }); // 40%: 비리 씨앗도
+      sim.seeds.push({ id: `S-${entry.id}-shoddy`, kind: 'shoddy', due: turn + 4 + Math.floor(random() * 6), unit: p.unit, origin: entry.id, power: 12, text: `「${p.name}」에서 부실 시공 사고가 났다.` }); // 부실 씨앗 (4~9턴 뒤)
+      if (random() < 0.4) sim.seeds.push({ id: `S-${entry.id}-graft`, kind: 'corruption', due: turn + 3 + Math.floor(random() * 6), unit: p.unit, origin: entry.id, power: 10, text: `「${p.name}」 공기 단축 과정의 업체 특혜 의혹이 보도됐다.` }); // 40%: 비리 씨앗도
       return [`「${p.name}」 공기를 단축했다. 완공이 빨라진다.`]; // 알림
     }
     return ['예정대로 진행한다.']; // 알림

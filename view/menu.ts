@@ -20,6 +20,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'papers', icon: '서', label: '서류 · 결재' }, // 서류
   { id: 'chronicle', icon: '연', label: '연대기 (되짚기)' }, // 연대기
   { id: 'news', icon: '신', label: '신문' }, // 신문
+  { id: 'save', icon: '저', label: '저장 · 불러오기' }, // 저장 (G-54)
   { id: 'complaints', icon: '🔔', label: '민원' }, // 민원 (V-42: 맨 아래, 주홍 배지. 누르면 진행 서랍의 민원 칸으로)
 ];
 

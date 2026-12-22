@@ -83,6 +83,9 @@ export interface Sim {
   playedCard: string | null; // 이번 턴에 낸 카드 ID (의제 또는 시설)
   queuedScale: number; // 이번 턴 의제 효과 배율 (오래 묵은 카드는 시의성이 떨어져 작아짐)
   track: HomeTrack; // 내 지역 기록 (V-46 지역 현황: 6턴 꺾은선 · 내 기여분)
+  seed: number; // 이 판의 시드 (G-54: 같은 시드 + 같은 선택 = 같은 판)
+  rngState: number; // 시드 난수의 지금 상태 (저장하면 이어서 같은 난수가 나옴)
+  setup: SimSetup; // 시작 화면에서 고른 것 (세이브 슬롯 표시 · 다시 하기용)
 }
 
 // 내 지역 기록: 턴마다 한 칸씩 (배열 끝 = 가장 최근)

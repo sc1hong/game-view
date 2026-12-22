@@ -12,7 +12,9 @@
 // 화면 스타일
 import './style.css';
 // core: 시뮬레이션 진행
-import { createSim, endTurn, playAgenda, resolveDecision, siteFacility, surveyUnit, mySupport, freshness, recordTrack } from '../core/sim';
+import { createSim, endTurn, playAgenda, resolveDecision, siteFacility, surveyUnit, mySupport, freshness, recordTrack, nextRandom } from '../core/sim';
+import { makeSave, applySave } from '../core/save';
+import { openSavePanel, autoSave, loadAuto, playerId } from './savepanel';
 import type { SimContext } from '../core/sim-types';
 // core: 카드 · 기조 · 효과 표
 import { TAG_EFFECTS } from '../core/policies';
@@ -54,7 +56,6 @@ async function start() {
   const context = createContext(); // 주변국 · 북한 배경 데이터 준비 (engine)
   const mapEl = $('map'); // 지도 상자
   const mapView = createMapView(mapEl, { center: world.center, zoom: 5.5 }); // 지도 화면 준비 (view)
-  const random = Math.random; // 난수 (나중에 시드 고정 난수로 바꾸면 같은 게임 재현 가능)
 
   // engine → core 연결: core는 지도를 모르므로 이 함수들로만 공간 정보를 물어본다
   const ctx: SimContext = {
@@ -72,8 +73,10 @@ async function start() {
   // ── 상태 ──
   // 시작 화면 (G-42): 지역 · 출신 · 기조 고르기 (그동안 지도는 뒤에서 미리 불러옴)
   const startUnits = world.units.features.map((f) => ({ id: f.properties.id, name: f.properties.name, sido: f.properties.sido, tags: f.properties.tags })); // 고를 수 있는 지역
-  const setup = await chooseSetup(startUnits, '11110'); // 고를 때까지 기다림 (기본: 서울 종로구)
-  const sim = createSim(ctx, random, setup); // 시뮬레이션 전체 상태 (core)
+  const choice = await chooseSetup(startUnits, '11110', loadAuto()); // 고를 때까지 기다림 (기본: 서울 종로구, 자동 저장이 있으면 이어하기)
+  const sim = choice.load ? structuredClone(choice.load.sim) : createSim(ctx, choice.setup, choice.seed); // 시뮬레이션 전체 상태 (core): 불러오기 또는 새 판
+  const random = () => nextRandom(sim); // 이 판의 시드 난수 (G-54: 같은 시드 + 같은 선택 = 같은 판)
+  const save = () => makeSave(sim, playerId(), world.unit(sim.progress.player.homeUnits[0])?.fullName ?? ''); // 지금 판을 세이브로
   let basemap: Basemap = 'plain'; // 배경 지도
   let mapMode = 'base'; // 지도 모드
   let selectedUnit: string | null = null; // 선택한 시군구
@@ -285,6 +288,7 @@ async function start() {
     toast(...(msgs.length ? msgs : ['조용한 한 해가 지났다.'])); // 알림
     const added = sim.progress.complaints.length - before; // 새로 생긴 민원 수
     if (added > 0) noticeComplaints(`🔔 새 민원 ${added}건`); // 민원 알림
+    autoSave(save()); // 매 턴 끝 자동 저장 (G-54)
     refresh(); // 화면 갱신
   }
 
@@ -351,6 +355,16 @@ async function start() {
     refresh(); // 화면 갱신
   }
 
+  // 불러온 뒤 화면 정리: 선택 · 안건 보기 초기화 → 다시 그리기 → 내 지역으로 이동
+  function afterLoad(msg: string) {
+    selectedUnit = null; selectedDong = null; picking = null; // 선택 초기화
+    resetDecisionView(); // 결재 안건 첫 번째부터
+    refresh(); // 다시 그리기
+    const home = unitPos.get(sim.progress.player.homeUnits[0]); // 내 지역
+    if (mapReady && home) mapView.flyTo(home, 9); // 이동
+    toast(msg); // 알림
+  }
+
   // 메뉴 띠 항목을 눌렀을 때
   function onMenu(id: string) {
     if (id === 'progress') setDrawer(!drawerOpen); // 진행 서랍 열기 / 닫기
@@ -358,6 +372,7 @@ async function start() {
     else if (id === 'complaints') openComplaints(); // 민원 → 서랍의 민원 칸
     else if (id === 'chronicle') openChronicle(sim.chronicle, null, locate); // 연대기
     else if (id === 'news') openNews(sim.nation.turn - 1 || 1, sim.news, locate); // 신문 (지난 턴 소식)
+    else if (id === 'save') openSavePanel(save, (d) => { applySave(sim, d); afterLoad(`불러왔다: ${d.label}`); }, () => { applySave(sim, { ...save(), sim: createSim(ctx, sim.setup, sim.seed) }); afterLoad(`시드 ${sim.seed}로 처음부터 다시 시작했다.`); }, (m) => toast(m)); // 저장 · 불러오기
     else if (id === 'papers') toast(`결재 대기 안건 ${sim.decisions.length}건 (왼쪽 결재 안건)`); // 서류
     else if (id !== 'map') toast(`${MENU_ITEMS.find((m) => m.id === id)?.label}: 준비 중`); // 준비 중
   }

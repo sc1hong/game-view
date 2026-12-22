@@ -54,8 +54,6 @@ const METHODS = [
 
 // 숫자를 0 ~ 100 사이로 자르는 도구
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
-// ID 번호
-let idCounter = 0;
 
 // 시설 찾기
 export const findFacility = (id: string) => FACILITIES.find((f) => f.id === id);
@@ -78,7 +76,7 @@ export function startSiting(sim: Sim, ctx: SimContext, facilityId: string, unit:
   if (!f) return null; // 없는 시설
   const entry = record(sim.chronicle, { turn: sim.nation.turn, kind: 'facility', unit, causes: [], text: `${f.name} 후보지로 ${ctx.unitName(unit)}이(가) 거론됐다.` }); // 연대기
   const d: Decision = {
-    id: `fd${++idCounter}`, kind: 'siting', unit, origin: entry.id, // 결재 안건
+    id: entry.id, kind: 'siting', unit, origin: entry.id, // 결재 안건 (ID = 시설 기록 ID, G-54)
     title: `${f.icon} ${f.name} 입지: ${ctx.unitName(unit)}`,
     desc: `${f.desc} 이익 범위: ${f.benefit} · 피해 범위: ${f.harm ? '이웃 시군구까지' : '해당 시군구'} · 기간 ${f.turns}턴`,
     options: f.nimby ? METHODS : METHODS.filter((m) => m.id !== 'split'), // 유치 시설은 분산 없음
@@ -146,7 +144,7 @@ export function resolveSiting(sim: Sim, ctx: SimContext, d: Decision, method: st
 
   // 사업 시작: 진행 패널에 추가
   const project: Project = {
-    id: `fac${++idCounter}`, name: `${f.name} (${where.split(' ').pop()})`, unit, // 사업 이름 = 시설 + 시군구
+    id: `PJ-${entry.id}`, name: `${f.name} (${where.split(' ').pop()})`, unit, // 사업 이름 = 시설 + 시군구
     progress: 0, turnsLeft: f.turns + extraTurns, risk: opp > 50, facility: f.id, // 기간 · 위험 신호
   };
   sim.progress.projects.push(project); // 진행 중 사업에 추가

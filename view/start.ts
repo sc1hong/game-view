@@ -9,6 +9,11 @@
 
 // 필요한 타입 · 데이터 가져오기
 import type { SimSetup } from '../core/sim-types';
+import type { SaveData } from '../core/save';
+import { pickFile } from './savepanel';
+
+// 시작 화면 결과: 새 판(선택 + 시드) 또는 불러온 세이브
+export type StartChoice = { setup: SimSetup; seed?: number; load?: undefined } | { load: SaveData; setup?: undefined };
 import { STANCES, STANCE_PAIRS, ORIGINS, findStance, rivalOf } from '../core/stances';
 
 // 시작 화면에 필요한 지역 정보
@@ -19,14 +24,16 @@ export interface StartUnit {
   tags: string[]; // 지역 유형 태그
 }
 
-// 시작 화면 열기 → 고른 내용을 돌려줌 (Promise: 시작 버튼을 누를 때 완료)
-export function chooseSetup(units: StartUnit[], defaultUnit: string): Promise<SimSetup> {
+// 시작 화면 열기 → 고른 내용을 돌려줌 (Promise: 시작 · 이어하기 · 불러오기를 누를 때 완료)
+// auto = 자동 저장 (있으면 "이어하기" 버튼)
+export function chooseSetup(units: StartUnit[], defaultUnit: string, auto: SaveData | null = null): Promise<StartChoice> {
   return new Promise((resolve) => {
     const sidos = [...new Set(units.map((u) => u.sido))]; // 시도 목록
     let unit = defaultUnit; // 고른 시군구
     let origin = 'council'; // 고른 출신
     let stance = 'balance'; // 고른 주 기조
     let stance2: string | null = null; // 고른 보조 기조 (없으면 null)
+    let seedText = ''; // 시드 입력 (비우면 무작위)
 
     const back = document.createElement('div'); // 화면 전체를 덮는 배경
     back.className = 'modal-back start-back'; // 꾸미기는 style.css
@@ -41,6 +48,7 @@ export function chooseSetup(units: StartUnit[], defaultUnit: string): Promise<Si
         <div class="modal start">
           <div class="modal-head serif">새 정치 인생 시작</div>
           <div class="modal-body">
+            <div class="start-resume">${auto ? `<button class="resume">▶ 이어하기 <small>${auto.label}</small></button>` : ''}<button class="load-file">세이브 파일 불러오기</button></div>
             <h3 class="serif">① 지역</h3>
             <div class="start-row">
               <select class="sel-sido">${sidos.map((s) => `<option ${s === u.sido ? 'selected' : ''}>${s}</option>`).join('')}</select>
@@ -60,7 +68,7 @@ export function chooseSetup(units: StartUnit[], defaultUnit: string): Promise<Si
               <button class="chip-pick ${stance2 === null ? 'on' : ''}" data-stance2="">선택 안 함</button>
               ${STANCES.filter((s) => s.id !== stance && s.id !== rivalOf(stance)).map((s) => `<button class="chip-pick ${s.id === stance2 ? 'on' : ''}" data-stance2="${s.id}">${s.name}</button>`).join('')}
             </div>
-            <div class="start-foot"><button class="start-go">이 지역에서 시작 ▶</button></div>
+            <div class="start-foot"><label class="seed">시드 <input class="seed-in" inputmode="numeric" placeholder="비우면 무작위" value="${seedText}"></label><button class="start-go">이 지역에서 시작 ▶</button></div>
           </div>
         </div>`; // 지역 · 출신 · 기조 · 시작 버튼
       // 시도 바꾸면 그 시도 첫 시군구로
@@ -69,7 +77,15 @@ export function chooseSetup(units: StartUnit[], defaultUnit: string): Promise<Si
       back.querySelectorAll<HTMLElement>('[data-origin]').forEach((b) => b.addEventListener('click', () => { origin = b.dataset.origin!; draw(); })); // 출신 고르기
       back.querySelectorAll<HTMLElement>('[data-stance]').forEach((b) => b.addEventListener('click', () => { stance = b.dataset.stance!; if (stance2 === stance || stance2 === rivalOf(stance)) stance2 = null; draw(); })); // 주 기조 (보조와 겹치거나 짝이면 보조 해제)
       back.querySelectorAll<HTMLElement>('[data-stance2]').forEach((b) => b.addEventListener('click', () => { stance2 = b.dataset.stance2 || null; draw(); })); // 보조 기조
-      back.querySelector('.start-go')!.addEventListener('click', () => { back.remove(); resolve({ home: unit, origin, stance, stance2 }); }); // 시작
+      back.querySelector<HTMLInputElement>('.seed-in')!.addEventListener('input', (e) => (seedText = (e.target as HTMLInputElement).value)); // 시드 입력 기억
+      back.querySelector('.start-go')!.addEventListener('click', () => { // 새 판 시작
+        const seed = Number(seedText.trim()); // 시드 (숫자가 아니면 무작위)
+        back.remove(); resolve({ setup: { home: unit, origin, stance, stance2 }, seed: Number.isInteger(seed) && seed > 0 ? seed : undefined });
+      });
+      back.querySelector('.resume')?.addEventListener('click', () => { back.remove(); resolve({ load: auto! }); }); // 이어하기
+      back.querySelector('.load-file')!.addEventListener('click', async () => { // 파일 불러오기
+        try { const d = await pickFile(); if (d) { back.remove(); resolve({ load: d }); } } catch (e) { alert(`불러오지 못했습니다: ${(e as Error).message}`); }
+      });
     };
     draw(); // 처음 그리기
   });

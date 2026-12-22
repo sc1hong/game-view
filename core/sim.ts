@@ -20,6 +20,14 @@ import { initTrade, stepTrade } from './trade';
 import { spawnIssues, resolveIssue, carryOverIssues } from './issues';
 import { findAgenda, findOrigin, findStance, STANCES } from './stances';
 import { initRegionStats, stepRegionStats } from './regionstats';
+import { mulberry32, newSeed } from './rng';
+
+// 이 판의 다음 난수 (시드 난수: 상태를 sim에 저장하므로 저장 · 불러오기 뒤에도 이어짐)
+export function nextRandom(sim: Sim): number {
+  const r = mulberry32(sim.rngState); // 다음 값
+  sim.rngState = r.state; // 상태 저장
+  return r.value; // 0~1
+}
 
 // 손패 규칙 (G-41 ⑦): 최대 3장 · 매 턴 1장 보충 · 묵을수록 효과 감소 (한 턴에 15%씩, 최저 50%)
 export const HAND_MAX = 3;
@@ -45,8 +53,14 @@ const clamp = (v: number) => Math.max(0, Math.min(100, v));
 export const SURVEY_COST = 300;
 
 // 시뮬레이션 시작 상태 만들기
-export function createSim(ctx: SimContext, random: () => number, setup: SimSetup): Sim {
-  const sim: Sim = {
+export function createSim(ctx: SimContext, setup: SimSetup, seed: number = newSeed()): Sim {
+  let sim: Sim | undefined; // 아래에서 만듦
+  let early = seed; // sim이 다 만들어지기 전에 쓰는 난수 상태
+  const random = () => { if (sim) return nextRandom(sim); const r = mulberry32(early); early = r.state; return r.value; }; // 이 판의 시드 난수 (만드는 중엔 임시 상태)
+  sim = {
+    seed, // 시드
+    rngState: seed, // 난수 상태 (아래에서 만드는 동안 쓴 만큼 이어서 덮어씀)
+    setup, // 시작 선택
     nation: createGame(ctx.countryName, ctx.capital, ctx.sidoIds, ctx.unitIds), // 나라 상태
     progress: structuredClone(SAMPLE_PROGRESS), // 내 캐릭터 · 진행 데이터 (임시 데이터 복사본)
     opinion: initOpinion(ctx.unitIds, random), // 시군구별 민심
@@ -71,6 +85,7 @@ export function createSim(ctx: SimContext, random: () => number, setup: SimSetup
     queuedScale: 1, // 의제 효과 배율
     track: { poll: [], truth: [], impact: [], mine: [], mineNow: 0, unit: '', stats: [], spent: [], fundsAtStart: 0 }, // 내 지역 기록
   };
+  sim.rngState = early; // 만드는 동안 쓴 난수 상태를 이어받음
   // 시작 화면 선택 반영: 내 지역 · 출신 능력치 · 자리 이름
   const origin = findOrigin(setup.origin); // 출신
   const p = sim.progress.player; // 내 캐릭터
@@ -97,7 +112,7 @@ export function createSim(ctx: SimContext, random: () => number, setup: SimSetup
   record(sim.chronicle, { turn: 1, kind: 'event', causes: [], text: `${sim.progress.player.name}, ${sim.progress.player.title}로 첫 임기를 시작했다. 기조: ${findStance(setup.stance)?.name ?? ''}${setup.stance2 ? ` (보조: ${findStance(setup.stance2)?.name})` : ''}` }); // 첫 기록
   spawnIssues(sim, ctx, random, 2); // 첫 턴 사건 2개
   for (let i = 0; i < HAND_MAX; i++) drawCard(sim, random); // 손패 3장
-  recordTrack(sim, ctx, Math.random); // 첫 기록
+  recordTrack(sim, ctx, random); // 첫 기록
   return sim; // 시작 상태 반환
 }
 

@@ -17,8 +17,6 @@ import { shiftTruth } from './opinion';
 
 // 숫자를 0 ~ 100 사이로 자르는 도구
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
-// ID 번호
-let idCounter = 0;
 
 // 정보 해상도에 따른 오차 폭 (G-43): 내 구역 ±10% · 그 밖 ±30% (사단원 지역 ±15%는 사단이 생기면)
 export const spreadFor = (isHome: boolean) => (isHome ? 0.1 : 0.3);
@@ -97,7 +95,7 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
   const a1 = sim.progress.aides[0]; // 측근 1
   const a2 = sim.progress.aides[1]; // 측근 2
   return {
-    id: `iss${++idCounter}`, kind: 'issue', icon: t.kind, title, desc: t.desc, unit, origin: entry.id, options, severity: 1, catalogId: t.id, // 안건
+    id: entry.id, kind: 'issue', icon: t.kind, title, desc: t.desc, unit, origin: entry.id, options, severity: 1, catalogId: t.id, // 안건
     tips: [
       ...(a1 ? [{ who: `${a1.name} · ${a1.role}`, text: `「${t.responses[1]?.label ?? t.responses[0].label}」 쪽이 뒤탈이 적습니다.` }] : []), // 엇갈리는 조언 1
       ...(a2 ? [{ who: `${a2.name} · ${a2.role}`, text: `「${t.responses[0].label}」로 확실히 하시죠. 우리 표가 거기 있어요.` }] : []), // 엇갈리는 조언 2
@@ -133,7 +131,7 @@ export function resolveIssue(sim: Sim, ctx: SimContext, d: Decision, optionId: s
   // 늦게 오는 결과 (사건 틀에 적힌 것) → 숨은 씨앗
   const tmpl = CATALOG.find((t) => t.id === d.catalogId); // 사건 틀
   const later = tmpl?.responses.find((r) => r.id === optionId)?.later; // 늦게 오는 결과
-  if (later) sim.seeds.push({ id: `ls${++idCounter}`, kind: 'shoddy', due: turn + later.after + Math.floor(random() * 2), unit, origin: entry.id, power: -later.support, text: later.text }); // 씨앗 심기 (power = 민심 하락량)
+  if (later) sim.seeds.push({ id: `S-${entry.id}-later`, kind: 'shoddy', due: turn + later.after + Math.floor(random() * 2), unit, origin: entry.id, power: -later.support, text: later.text }); // 씨앗 심기 (power = 민심 하락량)
   // 다음 턴 아침 신문에 실을 결과 (예상과 실제를 같이)
   sim.pendingNews.push(`어제 결정: ${d.title.slice(0, 24)}… → 「${opt.label}」 · ${effectText(real) || '변화 없음'}${opt.fx?.support && real.support !== opt.fx.support ? ` (예상 지지 ${opt.fx.support > 0 ? '+' : ''}${opt.fx.support})` : ''}`);
   return [`결정: 「${opt.label}」 — 결과는 다음 턴 아침 신문에`]; // 짧은 알림
