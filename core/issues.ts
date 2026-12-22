@@ -54,6 +54,7 @@ function applyEffect(sim: Sim, unit: string, fx: Effect, random: () => number, c
   const spread = spreadFor(p.homeUnits.includes(unit)); // 오차 폭 (내 구역이면 작게)
   const real: Effect = { support: actual(fx.support, spread, random), funds: fx.funds ?? 0, org: actual(fx.org, spread, random), press: actual(fx.press, spread, random), fuel: fx.fuel ?? 0 }; // 비용(자금)은 확실, 나머지는 흔들림
   if (real.support) {
+    sim.track.mineNow += p.homeUnits.includes(unit) ? real.support : real.support / 2; // 내 지역에 준 내 몫 (V-46 내 기여분)
     shiftTruth(sim.opinion[unit], real.support, causeId); // 사건 지역 민심
     p.homeUnits.filter((u) => u !== unit).forEach((u) => shiftTruth(sim.opinion[u], real.support! / 2, causeId)); // 내 지역이 따로 있으면 절반만
   }

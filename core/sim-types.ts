@@ -11,6 +11,7 @@ import type { UnitOpinion } from './opinion';
 import type { ChronicleEntry } from './chronicle';
 import type { TradeState } from './trade';
 import type { Effect } from './catalog';
+import type { RegionStats } from './regionstats';
 
 // 결정 패널의 선택지 하나
 export interface DecisionOption {
@@ -81,6 +82,20 @@ export interface Sim {
   hand: HandCard[]; // 손패: 먼저 꺼내는 의제 카드 (최대 3장, 매 턴 1장 보충)
   playedCard: string | null; // 이번 턴에 낸 카드 ID (의제 또는 시설)
   queuedScale: number; // 이번 턴 의제 효과 배율 (오래 묵은 카드는 시의성이 떨어져 작아짐)
+  track: HomeTrack; // 내 지역 기록 (V-46 지역 현황: 6턴 꺾은선 · 내 기여분)
+}
+
+// 내 지역 기록: 턴마다 한 칸씩 (배열 끝 = 가장 최근)
+export interface HomeTrack {
+  poll: number[]; // 여론조사 평균
+  truth: number[]; // 진짜 민심 평균 (조사 안 했어도 기록은 함, 화면에서는 조사한 경우만 보임)
+  impact: number[]; // 사건 영향 평균
+  mine: number[]; // 그 턴 내 결정이 내 지역 지지에 준 몫 (G-30: "내 덕 / 다른 원인" 분리)
+  mineNow: number; // 이번 턴에 지금까지 쌓인 내 몫 (턴이 끝나면 mine에 옮김)
+  unit: string; // 기록 중인 내 지역 (바뀌면 기록을 새로 시작)
+  stats: RegionStats[]; // 지역 통계 (임시 시뮬레이션 값, V-46)
+  spent: number[]; // 그 턴 내가 쓴 자금 (만 원, 재정 줄의 내 기여)
+  fundsAtStart: number; // 이번 턴 시작 때 자금 (쓴 돈 계산용)
 }
 
 // 손패의 의제 카드 한 장

@@ -12,7 +12,7 @@
 // 화면 스타일
 import './style.css';
 // core: 시뮬레이션 진행
-import { createSim, endTurn, playAgenda, resolveDecision, siteFacility, surveyUnit, mySupport, freshness } from '../core/sim';
+import { createSim, endTurn, playAgenda, resolveDecision, siteFacility, surveyUnit, mySupport, freshness, recordTrack } from '../core/sim';
 import type { SimContext } from '../core/sim-types';
 // core: 카드 · 기조 · 효과 표
 import { TAG_EFFECTS } from '../core/policies';
@@ -33,6 +33,9 @@ import { renderProgressPanel, focusSection } from './progresspanel';
 import { renderSelection, type SelectionInfo } from './selection';
 import { renderHand } from './cardhand';
 import { openChronicle, openNews, openArticle } from './modals';
+import { renderRegion } from './regionpanel';
+import { openForecastTree } from './tree';
+import { minimapSvg } from './minimap';
 import type { Decision } from '../core/sim-types';
 import { showToast } from './toast';
 
@@ -80,6 +83,7 @@ async function start() {
   let zoom = 5.5; // 지금 확대 단계
   let dongLayer: DongLayer | null = null; // 읍면동 데이터 (확대하면 불러옴)
   let drawerOpen = loadDrawer(); // 진행 서랍이 열려 있는지 (V-42: 기본 닫힘, 브라우저에 기억)
+  let regionOpen = false; // 지역 현황 서랍이 열려 있는지 (V-46)
 
   // ── 진행 서랍 (V-42) ──
   // 저장된 서랍 상태 읽기 (실패하면 닫힘)
@@ -95,10 +99,18 @@ async function start() {
     if (mapReady) mapView.setRightInset(open ? drawerWidth() : 0, unitPos.get(sim.progress.player.homeUnits[0]) ?? null); // 지도 다시 맞춤 (실제 서랍 폭)
     drawMenu(); // 메뉴의 "진" 켜짐 표시 갱신
   }
+  // 지역 현황 서랍 열기 / 닫기 (V-46: 오른쪽 진행 서랍과 동시에 열 수 있음)
+  function setRegion(open: boolean) {
+    regionOpen = open; // 상태
+    refresh(); // 다시 그리기 (왼쪽 자리 대신하기)
+    const home = unitPos.get(sim.progress.player.homeUnits[0]); // 내 지역 위치
+    if (mapReady && home) mapView.flyTo(home, Math.max(zoom, 9)); // 여닫을 때 내 지역을 가운데로 다시 맞춤
+  }
+
   // 메뉴 띠 그리기 (배지: 진행 = 목표 + 사업 + 안건, 민원 = 민원 수)
   function drawMenu() {
     const p = sim.progress; // 진행 데이터
-    renderMenu($('menu'), MENU_ITEMS, ['map', ...(drawerOpen ? ['progress'] : [])], onMenu, {
+    renderMenu($('menu'), MENU_ITEMS, ['map', ...(drawerOpen ? ['progress'] : []), ...(regionOpen ? ['region'] : [])], onMenu, {
       progress: p.goals.length + p.projects.length + p.agendas.length, // 진행 배지
       complaints: p.complaints.length, // 민원 배지 (주홍)
     });
@@ -152,7 +164,15 @@ async function start() {
   // 기사 크게 보기 (V-44): 결재 안건과 같은 안건을 신문 전면으로
   function showArticle(d: Decision) {
     const near = sim.news.filter((n) => n.small); // 단신 = 전조
-    openArticle({ decision: d, place: world.unit(d.unit!)?.fullName ?? '', dateText: `${2026 + sim.nation.turn - 1}년 · ${sim.nation.turn}년차`, spread: spreadFor(sim.progress.player.homeUnits.includes(d.unit ?? '')), briefs: near }, (opt) => onChoose(d.id, opt), locate); // 고르면 같은 처리
+    openArticle({ decision: d, place: world.unit(d.unit!)?.fullName ?? '', dateText: `${2026 + sim.nation.turn - 1}년 · ${sim.nation.turn}년차`, spread: spreadFor(sim.progress.player.homeUnits.includes(d.unit ?? '')), briefs: near, mapSvg: articleMap(d.unit!) }, (opt) => onChoose(d.id, opt), locate); // 고르면 같은 처리
+  }
+
+  // 기사용 작은 지도: 사건 시군구(먹칠) + 맞닿은 시군구(옅게), 실제 경계로
+  function articleMap(unit: string): string {
+    const f = world.units.features.find((x) => x.properties.id === unit); // 사건 시군구 도형
+    if (!f) return ''; // 모르는 지역
+    const nb = new Set(world.unitNeighbors(unit)); // 이웃 코드
+    return minimapSvg(f, world.units.features.filter((x) => nb.has(x.properties.id))); // SVG
   }
 
   // 선택지 미리보기 (V-43): 지지가 오르는 대응이면 사건 지역 ▲, 내리면 ▼ / 시설 입지는 피해 범위 ▼
@@ -164,6 +184,12 @@ async function start() {
     const v = o?.fx?.support ?? 0; // 지지 예상값
     const where = [d.unit, ...sim.progress.player.homeUnits.filter((u) => u !== d.unit)]; // 사건 지역 + 내 지역
     mapView.setPreview(v > 0 ? where : [], v < 0 ? where : []); // ▲ / ▼
+  }
+
+  // 측근이 읽어 주는 나비효과 깊이 (G-49: 낮으면 2수, 높으면 3수. 지금은 측근 충성도 평균 60 이상이면 3수)
+  function aideDepth(): 2 | 3 {
+    const a = sim.progress.aides; // 측근들
+    return a.length && a.reduce((s, x) => s + x.loyalty, 0) / a.length >= 60 ? 3 : 2; // 평균 충성도
   }
 
   // 위치 경로 (지도 왼쪽 위): 대한민국 › 시도 › 시군구
@@ -228,8 +254,19 @@ async function start() {
     ], `${2026 + sim.nation.turn - 1}년 · ${sim.nation.turn}년차`, nextTurn); // 1턴 = 1년 (G-01 결정 전 임시)
     // 왼쪽
     renderCharacter($('character'), player, mySupport(sim), (findStance(sim.stance)?.name ?? '') + (sim.stance2 ? ` + ${findStance(sim.stance2)?.name}` : '')); // 캐릭터 (주 + 보조 기조)
-    renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview); // 결재 안건 (사건 → 대응) + 지도 미리보기
+    renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview, (d) => openForecastTree(d, aideDepth())); // 결재 안건 (사건 → 대응) + 지도 미리보기 + 나비효과 나무
     drawCrumb(); // 위치 경로
+    // 지역 현황 서랍 (V-46): 열려 있으면 왼쪽 패널이 캐릭터 · 결재 안건 대신 이것을 보여 줌
+    $('left').classList.toggle('region-mode', regionOpen); // 자리 대신하기 (style.css)
+    if (regionOpen) {
+      const hu = world.unit(player.homeUnits[0])!; // 내 지역
+      const here = sim.progress.projects.filter((p) => p.unit === hu.id); // 이 지역 사업
+      renderRegion($('region'), { name: hu.name, track: sim.track, complaints: sim.progress.complaints.length,
+        projects: { count: here.length, avg: here.length ? Math.round((here.reduce((a, p) => a + p.progress, 0) / here.length) * 100) : 0, mine: here.filter((p) => p.facility || p.id.startsWith('p')).length },
+        pending: sim.decisions.filter((d) => !d.locked).length, activeMode: mapMode },
+        (mode) => { mapMode = mode; drawModes(); refresh(); }, // 줄 누르면 지도 모드
+        () => setRegion(false)); // 결정 대기 탭 · 닫기
+    }
     // 카드 손패
     renderHand($('hand'), { agendas: sim.hand.map((c) => ({ agenda: findAgenda(c.agenda)!, age: c.age, support: agendaSupport(c.agenda, c.age), base: agendaSupport(c.agenda, 0) })), facilities: FACILITIES, played: sim.playedCard, used: sim.agendaUsed, picking }, onAgenda, onFacility); // 손패 (의제 카드 · 시설 카드, 턴당 1장)
     // 오른쪽
@@ -302,6 +339,7 @@ async function start() {
   // 내 지역 지정 (임시)
   function setHome(unit: string) {
     sim.progress.player.homeUnits = [unit]; // 내 영역 바꾸기
+    recordTrack(sim, ctx, random); // 지역 현황 기록을 새 지역으로 다시 시작
     sim.progress.player.title = `${unitName(unit)} 구의원 (임시)`; // 자리 이름
     toast(`내 지역을 ${world.unit(unit)?.fullName}(으)로 지정했다.`); // 알림
     refresh(); // 화면 갱신
@@ -316,6 +354,7 @@ async function start() {
   // 메뉴 띠 항목을 눌렀을 때
   function onMenu(id: string) {
     if (id === 'progress') setDrawer(!drawerOpen); // 진행 서랍 열기 / 닫기
+    else if (id === 'region') setRegion(!regionOpen); // 지역 현황 서랍 (왼쪽 자리 대신하기)
     else if (id === 'complaints') openComplaints(); // 민원 → 서랍의 민원 칸
     else if (id === 'chronicle') openChronicle(sim.chronicle, null, locate); // 연대기
     else if (id === 'news') openNews(sim.nation.turn - 1 || 1, sim.news, locate); // 신문 (지난 턴 소식)

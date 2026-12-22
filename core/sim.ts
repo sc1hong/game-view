@@ -19,6 +19,7 @@ import { startSiting, resolveSiting, completeFacility, accumulateNeeds, NEED_LAB
 import { initTrade, stepTrade } from './trade';
 import { spawnIssues, resolveIssue, carryOverIssues } from './issues';
 import { findAgenda, findOrigin, findStance, STANCES } from './stances';
+import { initRegionStats, stepRegionStats } from './regionstats';
 
 // 손패 규칙 (G-41 ⑦): 최대 3장 · 매 턴 1장 보충 · 묵을수록 효과 감소 (한 턴에 15%씩, 최저 50%)
 export const HAND_MAX = 3;
@@ -68,6 +69,7 @@ export function createSim(ctx: SimContext, random: () => number, setup: SimSetup
     hand: [], // 손패
     playedCard: null, // 이번 턴 낸 카드
     queuedScale: 1, // 의제 효과 배율
+    track: { poll: [], truth: [], impact: [], mine: [], mineNow: 0, unit: '', stats: [], spent: [], fundsAtStart: 0 }, // 내 지역 기록
   };
   // 시작 화면 선택 반영: 내 지역 · 출신 능력치 · 자리 이름
   const origin = findOrigin(setup.origin); // 출신
@@ -95,7 +97,26 @@ export function createSim(ctx: SimContext, random: () => number, setup: SimSetup
   record(sim.chronicle, { turn: 1, kind: 'event', causes: [], text: `${sim.progress.player.name}, ${sim.progress.player.title}로 첫 임기를 시작했다. 기조: ${findStance(setup.stance)?.name ?? ''}${setup.stance2 ? ` (보조: ${findStance(setup.stance2)?.name})` : ''}` }); // 첫 기록
   spawnIssues(sim, ctx, random, 2); // 첫 턴 사건 2개
   for (let i = 0; i < HAND_MAX; i++) drawCard(sim, random); // 손패 3장
+  recordTrack(sim, ctx, Math.random); // 첫 기록
   return sim; // 시작 상태 반환
+}
+
+// 내 지역 기록 한 칸 쌓기 (턴 시작 시점의 값)
+export function recordTrack(sim: Sim, ctx: SimContext, random: () => number, doneHere = 0): void {
+  const home = sim.progress.player.homeUnits; // 내 지역
+  const t0 = sim.track; // 기록
+  if (t0.unit !== home[0]) { Object.assign(t0, { poll: [], truth: [], impact: [], mine: [], spent: [], stats: [initRegionStats(home[0], ctx.tagsOf(home[0]))], unit: home[0], mineNow: 0 }); } // 내 지역이 바뀌면 기록 새로 시작
+  else { const prevTruth = t0.truth[t0.truth.length - 1] ?? 50; const nowTruth = home.reduce((a, u) => a + sim.opinion[u].truth, 0) / home.length; t0.stats.push(stepRegionStats(t0.stats[t0.stats.length - 1], nowTruth - prevTruth, doneHere, 0, random)); } // 통계 한 턴 흐름
+  const avg = (f: (u: string) => number) => Math.round((home.reduce((a, u) => a + f(u), 0) / Math.max(1, home.length)) * 10) / 10; // 평균 (소수 첫째 자리)
+  const t = sim.track; // 기록
+  t.poll.push(avg((u) => sim.opinion[u].poll)); // 여론
+  t.truth.push(avg((u) => sim.opinion[u].truth)); // 진짜 민심
+  t.impact.push(avg((u) => sim.opinion[u].impact)); // 사건 영향
+  t.mine.push(Math.round(t.mineNow * 10) / 10); // 내 몫
+  t.mineNow = 0; // 다음 턴용으로 비우기
+  t.spent.push(Math.max(0, t.fundsAtStart - sim.progress.player.funds)); // 이번 턴 쓴 자금
+  t.fundsAtStart = sim.progress.player.funds; // 다음 턴 시작 자금
+  for (const k of ['poll', 'truth', 'impact', 'mine', 'spent', 'stats'] as const) while (t[k].length > 12) t[k].shift(); // 최근 12턴만 보관
 }
 
 // 내 지지율 = 내 영역 여론조사 평균
@@ -212,6 +233,7 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
   sim.queuedScale = 1; // 배율 되돌리기
   sim.hand.forEach((c) => c.age++); // 안 낸 카드는 묵음
   drawCard(sim, random); // 1장 보충
+  recordTrack(sim, ctx, random, adv.finished.filter((p) => sim.progress.player.homeUnits.includes(p.unit)).length); // 내 지역 기록 한 칸 (이 지역 완공 수 반영)
   sim.sitedFacilities = []; // 시설 배치 기록 비우기
   return msgs; // 알림 반환
 }

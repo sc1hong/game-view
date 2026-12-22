@@ -43,7 +43,8 @@ let userCollapsed = false;
 // 결재 안건 그리기
 // decisions = 이번 턴 안건, spreadOf = 안건 지역의 예상 오차 폭, onChoose = 대응 고르기, onTrace = 배경 보기
 // onHover = 선택지에 마우스를 올렸을 때 (지도 미리보기, 없으면 null로 끔)
-export function renderDecision(container: HTMLElement, decisions: Decision[], spreadOf: (d: Decision) => number, onChoose: (decisionId: string, optionId: string) => void, onTrace: (entryId: string) => void, onHover: (d: Decision | null, optionId: string | null) => void = () => {}): void {
+// onTree = 나비효과 나무 보기 (V-47)
+export function renderDecision(container: HTMLElement, decisions: Decision[], spreadOf: (d: Decision) => number, onChoose: (decisionId: string, optionId: string) => void, onTrace: (entryId: string) => void, onHover: (d: Decision | null, optionId: string | null) => void = () => {}, onTree: (d: Decision) => void = () => {}): void {
   const open = decisions.filter((d) => !d.locked).length; // 아직 안 고른 안건 수
   if (viewIdx >= decisions.length) viewIdx = Math.max(0, decisions.length - 1); // 번호가 넘치면 마지막으로
   const d = decisions[viewIdx] ?? null; // 지금 보는 안건
@@ -77,7 +78,7 @@ export function renderDecision(container: HTMLElement, decisions: Decision[], sp
        <span class="kind-chip">${d.icon ?? '📋'} ${d.severity && d.severity > 1 ? '<span class="inju">커진 사건</span>' : ''}</span>
        <b class="serif decision-title">${d.title}</b>
        <p class="decision-desc">${d.desc}</p>
-       <div class="tips">${d.tips.map((t) => `<div class="tip"><span class="tip-face"></span><p><b>${t.who}</b>${t.text}</p></div>`).join('')}</div>
+       <div class="tips">${d.tips.map((t, i) => `<div class="tip"><span class="tip-face ${i ? 'b' : ''}">${t.who.slice(0, 1)}</span><p><b>${t.who}</b>${t.text}${i === 0 ? '<br><button class="foresee" title="측근이 몇 수 앞까지 읽어 준다 (V-47)">앞을 내다보기 ›</button>' : ''}</p></div>`).join('')}</div>
        <div class="choices${d.locked ? ' done' : ''}">${opts}</div>
        <button class="trace" title="이 안건이 생긴 배경을 연대기에서 본다">📜 배경 보기</button>`;
 
@@ -87,10 +88,10 @@ export function renderDecision(container: HTMLElement, decisions: Decision[], sp
   `; // 먹색 머리 띠 + 내용
 
   // 머리 → 접기 / 펼치기
-  container.querySelector('.decision-head')!.addEventListener('click', () => { if (!d) return; userCollapsed = !userCollapsed; renderDecision(container, decisions, spreadOf, onChoose, onTrace, onHover); });
+  container.querySelector('.decision-head')!.addEventListener('click', () => { if (!d) return; userCollapsed = !userCollapsed; renderDecision(container, decisions, spreadOf, onChoose, onTrace, onHover, onTree); });
   if (!d) return; // 안건이 없으면 끝
   // 탭 → 다른 안건 보기
-  container.querySelectorAll<HTMLElement>('.dtab').forEach((b) => b.addEventListener('click', () => { viewIdx = Number(b.dataset.i); renderDecision(container, decisions, spreadOf, onChoose, onTrace, onHover); }));
+  container.querySelectorAll<HTMLElement>('.dtab').forEach((b) => b.addEventListener('click', () => { viewIdx = Number(b.dataset.i); renderDecision(container, decisions, spreadOf, onChoose, onTrace, onHover, onTree); }));
   // 선택지에 마우스를 올리면 지도 미리보기 (V-43: 오를 곳 ▲ · 내릴 곳 ▼), 벗어나면 끔
   container.querySelectorAll<HTMLButtonElement>('.choice:not([disabled])').forEach((btn) => {
     btn.addEventListener('mouseenter', () => onHover(d, btn.dataset.opt!)); // 미리보기 켜기
@@ -104,6 +105,7 @@ export function renderDecision(container: HTMLElement, decisions: Decision[], sp
     if (next >= 0) setTimeout(() => { viewIdx = next; container.dispatchEvent(new Event('redraw')); }, 1400); // 도장을 1.4초 보여 준 뒤 다음 안건으로
   }));
   container.querySelector('.trace')!.addEventListener('click', () => onTrace(d.origin)); // 되짚기
+  container.querySelector('.foresee')?.addEventListener('click', () => onTree(d)); // 앞을 내다보기 (V-47)
 }
 
 // 새 턴이 되면 첫 안건부터 보이게

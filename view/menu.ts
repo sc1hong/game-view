@@ -14,6 +14,7 @@ export interface MenuItem {
 // 맨 왼쪽 메뉴 항목 (승진하면 항목이 늘어나는 구조 → 배열에 추가만 하면 됨)
 export const MENU_ITEMS: MenuItem[] = [
   { id: 'map', icon: '지', label: '지도' }, // 지도 (기본 화면)
+  { id: 'region', icon: '역', label: '지역 현황' }, // 지역 현황 서랍 (V-46: 메뉴 두 번째, 왼쪽 패널 자리를 대신함)
   { id: 'progress', icon: '진', label: '진행 (목표 · 사업 · 안건 · 민원)' }, // 진행 서랍 (V-42: 평소엔 숨기고 누르면 열림)
   { id: 'faction', icon: '사', label: '사단 · 측근' }, // 사단
   { id: 'papers', icon: '서', label: '서류 · 결재' }, // 서류

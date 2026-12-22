@@ -10,6 +10,7 @@ import type { ChronicleEntry } from '../core/chronicle';
 import { traceBack } from '../core/chronicle';
 import type { NewsItem, Decision } from '../core/sim-types';
 import { fxChips } from './chips';
+import { openActualTree } from './tree';
 
 // 창 껍데기 열기 (title = 제목, body = 내용 HTML) → 내용 상자 반환
 function openModal(title: string, body: string): HTMLElement {
@@ -38,9 +39,10 @@ export function openChronicle(list: ChronicleEntry[], focusId: string | null, on
         <span class="chr-text">${e.text}</span>
         ${e.unit ? `<button class="chr-go" data-unit="${e.unit}" title="지도에서 보기">📍</button>` : ''}
       </li>`).join(''); // 최신이 위
-    const chainText = focus && chain.size > 1 ? `<p class="chr-help">🔗 <b>강조된 줄</b>이 이 사건까지 이어진 씨앗들입니다 (아래가 먼저).</p>` : '<p class="chr-help">기록을 누르면 그 사건이 어디서 시작됐는지 거슬러 올라가 보여 줍니다.</p>'; // 도움말
+    const chainText = focus && chain.size > 1 ? `<p class="chr-help">🔗 <b>강조된 줄</b>이 이 사건까지 이어진 씨앗들입니다 (아래가 먼저). <button class="trace tree-open">🌳 나무로 보기</button></p>` : '<p class="chr-help">기록을 누르면 그 사건이 어디서 시작됐는지 거슬러 올라가 보여 줍니다.</p>'; // 도움말 (+ 나비효과 나무 V-47)
     body.innerHTML = `${chainText}<ul class="chr-list">${rows}</ul>`; // 내용 채우기
     body.querySelectorAll<HTMLElement>('.chr').forEach((li) => li.addEventListener('click', () => draw(li.dataset.id!))); // 기록 누르면 되짚기
+    body.querySelector('.tree-open')?.addEventListener('click', () => openActualTree(list, focus!)); // 실제로 간 길을 나무로
     body.querySelectorAll<HTMLElement>('.chr-go').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); document.querySelector('.modal-back')?.remove(); onLocate(b.dataset.unit!); })); // 📍 누르면 지도 이동
   };
   draw(focusId); // 처음 그리기
@@ -54,6 +56,7 @@ export interface ArticleData {
   dateText: string; // 날짜 줄 (예: 2026년 · 1년차)
   spread: number; // 예상 오차 폭
   briefs: NewsItem[]; // 하단 단신 (다음 사건 전조)
+  mapSvg: string; // 작은 지도 (사건 시군구를 먹칠한 실제 경계 SVG)
 }
 export function openArticle(a: ArticleData, onChoose: (optionId: string) => void, onLocate: (unit: string) => void): void {
   const d = a.decision; // 사건
@@ -73,7 +76,7 @@ export function openArticle(a: ArticleData, onChoose: (optionId: string) => void
       <div class="sub">${d.desc}</div>
       <div class="cols">
         <figure>${SCENE_BIG}<figcaption>보도 그림 (판화풍 그림 자리)</figcaption></figure>
-        <div class="text"><p>${a.place}에서 ${d.desc}</p>${quotes}<p>구의회 안팎에서는 이번 일이 다음 선거까지 이어질 것이라는 말이 나온다. 결정은 이제 구의원의 몫이다.</p></div>
+        <div class="text"><p>${a.place}에서 ${d.desc}</p>${a.mapSvg ? `<div class="minimap">${a.mapSvg}<div>■ ${a.place.split(" ").pop()} · ${d.title.slice(0, 20)}</div></div>` : ""}${quotes}<p>구의회 안팎에서는 이번 일이 다음 선거까지 이어질 것이라는 말이 나온다. 결정은 이제 구의원의 몫이다.</p></div>
       </div>
       <div class="respond${d.locked ? ' done' : ''}"><div class="lab">구의원의<br>대응</div><div class="choices">${choices}</div></div>
       <div class="briefs">${briefs}</div>
