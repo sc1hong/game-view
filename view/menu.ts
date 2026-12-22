@@ -48,11 +48,20 @@ export function renderMenu(container: HTMLElement, items: MenuItem[], active: st
   });
 }
 
-// 지도 모드 버튼 줄 그리기
+// 지도 모드 범례 (C안: 모드 버튼 아래, 여론 = 중립 먹 단색 6단계, 내 선거구 = 금 테두리)
+const LEGENDS: Record<string, string> = {
+  poll: '여론 지지', true: '진짜 민심 (조사한 곳만)', events: '최근 사건 영향', industry: '산업 · 항만 도시', // 모드별 범례 이름
+};
+const RAMP6 = ['#EFECE6', '#D8D3CA', '#B8B1A5', '#938B7E', '#6E675C', '#4B463E']; // map.ts RAMP_COLORS와 같은 6단계
+
+// 지도 모드 버튼 줄 그리기 (지도 위 오른쪽 구석 세로 배치, 좁은 화면에서는 아이콘만 · style.css)
 export function renderMapModes(container: HTMLElement, active: string, onClick: (id: string) => void): void {
-  container.innerHTML = MAP_MODES
-    .map((m) => `<button class="mode-btn${m.id === active ? ' active' : ''}" data-id="${m.id}">${m.icon} ${m.label}</button>`) // 아이콘 + 이름 버튼
-    .join(''); // 하나의 문자열로 합치기
+  const legend = LEGENDS[active]
+    ? `<div class="legend"><span>${LEGENDS[active]}</span><span class="ramp">${(active === 'industry' ? ['#F7F5F0', '#2F4A6D'] : RAMP6).map((c) => `<i style="background:${c}"></i>`).join('')}</span><span class="mine-key"><i></i>내 지역</span></div>`
+    : ''; // 기본 모드에서는 범례 없음
+  container.innerHTML = `<div class="modes">${MAP_MODES
+    .map((m) => `<button class="mode-btn${m.id === active ? ' active' : ''}" data-id="${m.id}" title="${m.label}"><span class="mi">${m.icon}</span><span class="ml">${m.label}</span></button>`) // 아이콘 + 이름 버튼
+    .join('')}</div>${legend}`; // 버튼 묶음 + 범례
   container.querySelectorAll<HTMLButtonElement>('.mode-btn').forEach((btn) => {
     btn.addEventListener('click', () => onClick(btn.dataset.id!)); // 누르면 모드 ID 전달
   });

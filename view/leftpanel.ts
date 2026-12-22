@@ -12,7 +12,7 @@
 // 필요한 타입 · 도구 가져오기
 import type { Player } from '../core/progress';
 import type { Decision } from '../core/sim-types';
-import { effectText } from '../core/issues';
+import { fxChips } from './chips';
 
 // 단순 실루엣 초상 (SVG, 먹색)
 const PORTRAIT = '<svg width="32" height="32" viewBox="0 0 30 30"><circle cx="15" cy="11" r="6" fill="currentColor"/><path d="M3 30c1-8 6-11 12-11s11 3 12 11z" fill="currentColor"/></svg>';
@@ -42,7 +42,8 @@ let userCollapsed = false;
 
 // 결재 안건 그리기
 // decisions = 이번 턴 안건, spreadOf = 안건 지역의 예상 오차 폭, onChoose = 대응 고르기, onTrace = 배경 보기
-export function renderDecision(container: HTMLElement, decisions: Decision[], spreadOf: (d: Decision) => number, onChoose: (decisionId: string, optionId: string) => void, onTrace: (entryId: string) => void): void {
+// onHover = 선택지에 마우스를 올렸을 때 (지도 미리보기, 없으면 null로 끔)
+export function renderDecision(container: HTMLElement, decisions: Decision[], spreadOf: (d: Decision) => number, onChoose: (decisionId: string, optionId: string) => void, onTrace: (entryId: string) => void, onHover: (d: Decision | null, optionId: string | null) => void = () => {}): void {
   const open = decisions.filter((d) => !d.locked).length; // 아직 안 고른 안건 수
   if (viewIdx >= decisions.length) viewIdx = Math.max(0, decisions.length - 1); // 번호가 넘치면 마지막으로
   const d = decisions[viewIdx] ?? null; // 지금 보는 안건
@@ -56,14 +57,16 @@ export function renderDecision(container: HTMLElement, decisions: Decision[], sp
 
   // 대응 선택지 (잠긴 안건은 고른 것만 강조, 나머지는 흐리게)
   const opts = d
-    ? d.options.map((o) => {
-        const chosen = d.locked === o.id ? ' chosen' : ''; // 고른 대응
-        const fx = effectText(o.fx, spreadOf(d)); // 예상 효과 숫자 (범위 포함)
-        const st = o.stance === 'fit' ? '<span class="st fit" title="내 기조와 맞음 → 신념 ↑">기조 ✓</span>' : o.stance === 'fit2' ? '<span class="st fit" title="보조 기조와 맞음 → 신념 조금 ↑">보조 ✓</span>' : o.stance === 'clash' ? '<span class="st clash" title="내 기조와 어긋남 → 신념 ↓">기조 ✗</span>' : ''; // 기조 표시
-        return `<button class="choice${chosen}" data-opt="${o.id}" ${d.locked ? 'disabled' : ''}>
-          <span class="ch-top">${o.means && o.means !== '—' ? `<span class="means">${o.means}</span>` : ''}<b>${o.label}</b>${st}</span>
-          ${fx ? `<small class="ch-fx">예상 ${fx}</small>` : o.hint ? `<small class="ch-fx">${o.hint}</small>` : ''}
-        </button>`; // 대응 한 줄
+    ? d.options.map((o, i) => {
+        const picked = d.locked === o.id ? ' picked' : ''; // 고른 대응
+        const fx = fxChips(o.fx, spreadOf(d)); // 숫자 칩 (얻는 것 = 테두리 / 대가 = 채움, 범위 + 오차 막대)
+        const st = o.stance === 'fit' ? '<span class="st fit" title="내 기조와 맞음 → 신념 ↑, 지지 ×1.2">기조 ✓</span>' : o.stance === 'fit2' ? '<span class="st fit" title="보조 기조와 맞음 → 지지 ×1.1">보조 ✓</span>' : o.stance === 'clash' ? '<span class="st clash" title="내 기조와 어긋남 → 신념 ↓, 지지 ×0.8">기조 ✗</span>' : ''; // 기조 표시
+        return `<button class="choice${picked}" data-opt="${o.id}" ${d.locked ? 'disabled' : ''}>
+          <span class="no">${o.id === 'none' ? '–' : i + 1}</span>
+          <span class="txt"><b>${o.label}</b>${o.means && o.means !== '—' ? `<span class="means">${o.means}</span>` : ''}${st}
+            <span class="fx">${fx || `<span class="c">${o.hint}</span>`}</span></span>
+          ${picked ? '<span class="stamp">결정</span>' : ''}
+        </button>`; // 대응 한 줄 (고른 것에는 인주 도장)
       }).join('')
     : '';
 
@@ -75,22 +78,27 @@ export function renderDecision(container: HTMLElement, decisions: Decision[], sp
        <b class="serif decision-title">${d.title}</b>
        <p class="decision-desc">${d.desc}</p>
        <div class="tips">${d.tips.map((t) => `<div class="tip"><span class="tip-face"></span><p><b>${t.who}</b>${t.text}</p></div>`).join('')}</div>
-       <div class="choices list">${opts}</div>
-       ${d.locked ? '<div class="stamp" title="결정함 · 결과는 다음 턴 아침 신문">결정</div>' : ''}
+       <div class="choices${d.locked ? ' done' : ''}">${opts}</div>
        <button class="trace" title="이 안건이 생긴 배경을 연대기에서 본다">📜 배경 보기</button>`;
 
   container.innerHTML = `
-    <button class="decision-head"><span><span class="inju">결재 안건</span>${decisions.length ? ` <span class="count">${open ? `${open}건 남음` : '모두 결정'}</span>` : ' <span class="muted head-title">없음</span>'}</span><span>${d ? (collapsed ? '▸' : '▾') : ''}</span></button>
+    <button class="decision-head"><span class="kind">결재 안건</span>${decisions.length ? `<span class="due">${open ? `${open}건 남음` : '모두 결정'}</span>` : '<span class="due muted">없음</span>'}<span class="fold">${d ? (collapsed ? '▸' : '▾') : ''}</span></button>
     <div class="decision-body">${body}</div>
-  `; // 머리 + 내용
+  `; // 먹색 머리 띠 + 내용
 
   // 머리 → 접기 / 펼치기
-  container.querySelector('.decision-head')!.addEventListener('click', () => { if (!d) return; userCollapsed = !userCollapsed; renderDecision(container, decisions, spreadOf, onChoose, onTrace); });
+  container.querySelector('.decision-head')!.addEventListener('click', () => { if (!d) return; userCollapsed = !userCollapsed; renderDecision(container, decisions, spreadOf, onChoose, onTrace, onHover); });
   if (!d) return; // 안건이 없으면 끝
   // 탭 → 다른 안건 보기
-  container.querySelectorAll<HTMLElement>('.dtab').forEach((b) => b.addEventListener('click', () => { viewIdx = Number(b.dataset.i); renderDecision(container, decisions, spreadOf, onChoose, onTrace); }));
+  container.querySelectorAll<HTMLElement>('.dtab').forEach((b) => b.addEventListener('click', () => { viewIdx = Number(b.dataset.i); renderDecision(container, decisions, spreadOf, onChoose, onTrace, onHover); }));
+  // 선택지에 마우스를 올리면 지도 미리보기 (V-43: 오를 곳 ▲ · 내릴 곳 ▼), 벗어나면 끔
+  container.querySelectorAll<HTMLButtonElement>('.choice:not([disabled])').forEach((btn) => {
+    btn.addEventListener('mouseenter', () => onHover(d, btn.dataset.opt!)); // 미리보기 켜기
+    btn.addEventListener('mouseleave', () => onHover(null, null)); // 미리보기 끄기
+  });
   // 대응 고르기 (잠긴 안건은 버튼이 꺼져 있음)
   container.querySelectorAll<HTMLButtonElement>('.choice:not([disabled])').forEach((btn) => btn.addEventListener('click', () => {
+    onHover(null, null); // 미리보기 끄기
     const next = decisions.findIndex((x, i) => i !== viewIdx && !x.locked); // 다음에 볼 안 고른 안건
     onChoose(d.id, btn.dataset.opt!); // 고르기 (main이 다시 그림)
     if (next >= 0) setTimeout(() => { viewIdx = next; container.dispatchEvent(new Event('redraw')); }, 1400); // 도장을 1.4초 보여 준 뒤 다음 안건으로
