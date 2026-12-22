@@ -10,6 +10,7 @@
 > 사건 소재 목록(38개): [event-catalog.md](event-catalog.md)
 > 정책 기조 5쌍 10개: [policy-stances.md](policy-stances.md)
 > 지역 딜레마 득실표(144칸): [region-dilemmas.md](region-dilemmas.md)
+> 지방소멸 규칙: [local-extinction.md](local-extinction.md)
 
 ---
 
