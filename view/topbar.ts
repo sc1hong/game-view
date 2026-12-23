@@ -10,6 +10,7 @@
 export interface TopStat {
   label: string; // 이름 (예: 지지율)
   value: string; // 보여줄 값 (예: 52%)
+  note?: string; // 작은 글 (예: 목표 50%)
 }
 
 // 턴 관문 버튼 상태 (core/calendar.ts Gate에서 필요한 것만)
@@ -36,11 +37,12 @@ export function renderTopbar(container: HTMLElement, place: string, stats: TopSt
   const items = stats.map((s) => {
     const old = prev.get(s.label); // 지난 값
     prev.set(s.label, s.value); // 이번 값 기억
-    if (old === undefined || old === s.value) return `<span class="top-stat">${s.label} <b>${s.value}</b></span>`; // 처음이거나 그대로
+    const note = s.note ? `<small class="top-note">${s.note}</small>` : ''; // 목표선 등
+    if (old === undefined || old === s.value) return `<span class="top-stat">${s.label} <b>${s.value}</b>${note}</span>`; // 처음이거나 그대로
     const a = parse(old), b = parse(s.value); // 지난 · 이번 숫자
-    if (!Number.isFinite(a.n) || !Number.isFinite(b.n) || a.unit !== b.unit) return `<span class="top-stat">${s.label} <b>${s.value}</b></span>`; // 숫자가 아니면 연출 없이
+    if (!Number.isFinite(a.n) || !Number.isFinite(b.n) || a.unit !== b.unit) return `<span class="top-stat">${s.label} <b>${s.value}</b>${note}</span>`; // 숫자가 아니면 연출 없이
     changes.push({ label: s.label, from: a.n, to: b.n, unit: b.unit }); // 연출할 숫자
-    return `<span class="top-stat">${s.label} <b class="chg ${b.n > a.n ? 'up' : 'down'}" data-label="${s.label}">${old}</b></span>`; // 지난 값에서 시작
+    return `<span class="top-stat">${s.label} <b class="chg ${b.n > a.n ? 'up' : 'down'}" data-label="${s.label}">${old}</b>${note}</span>`; // 지난 값에서 시작
   }).join(''); // 지표들
   container.innerHTML = `
     <span class="top-place serif">${place}</span>

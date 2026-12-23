@@ -21,10 +21,11 @@ import { spawnIssues, resolveIssue, carryOverIssues, spawnTemplate } from './iss
 import { isYearEnd, quarterOf, yearOf } from './calendar';
 import { startYear, closeYear } from './yearend';
 import { careerStep, snapMap } from './career';
+import { isOpen } from './unlocks';
 import { findAgenda, findOrigin, findStance, STANCES } from './stances';
 import { initRegionStats, stepRegionStats } from './regionstats';
 import { mulberry32, newSeed } from './rng';
-import { dealPlanCards, PLAN_SCALE } from './yearplan';
+import { dealPlanCards, PLAN_SCALE, planAgendas } from './yearplan';
 import type { StationPlan } from './transit';
 
 // 이 판의 다음 난수 (시드 난수: 상태를 sim에 저장하므로 저장 · 불러오기 뒤에도 이어짐)
@@ -94,8 +95,9 @@ export function createSim(ctx: SimContext, setup: SimSetup, seed: number = newSe
     l.compensation = clamp(40 + random() * 30 + (tags.includes('농어촌 소멸위험') ? 15 : 0)); // 어려운 지역은 보상에 반응 (경주형)
   }
   record(sim.chronicle, { turn: 1, kind: 'event', causes: [], text: `${sim.progress.player.name}, ${sim.progress.player.title}로 첫 임기를 시작했다. 기조: ${findStance(setup.stance)?.name ?? ''}${setup.stance2 ? ` (보조: ${findStance(setup.stance2)?.name})` : ''}` }); // 첫 기록
-  spawnIssues(sim, ctx, random, 2); // 첫 턴 사건 2개
-  dealPlanCards(sim, random); // 1년차 올해의 과제 후보 3장
+  spawnIssues(sim, ctx, random, 1); // 첫 턴 사건 1개 (1턴 화면 = 안건 1건, V-55)
+  dealPlanCards(sim, random, ctx.tagsOf(setup.home)); // 1년차 올해의 과제 후보 3장 (주 기조 2 + 지역 특성 1)
+  sim.unlocked = []; // 새 판은 단계적 공개 (1턴 화면 15개 요소, core/unlocks.ts)
   recordTrack(sim, ctx, random); // 첫 기록
   startYear(sim, ctx); // 1년차 1월 사진 (연말 비교용, G-57)
   snapMap(sim, ctx, '1년차 시작'); // 4년 지도 첫 장 (엔딩 타임랩스)
@@ -172,12 +174,18 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
 
   // 1) 올해의 정책 (네 분기에 나눠서 효과, core/yearplan.ts)
   const plan = sim.yearPlan; // 올해의 과제
-  const pa = plan?.agenda && plan.quartersLeft > 0 ? findAgenda(plan.agenda) : null; // 효과가 남은 의제
+  const live = plan && plan.quartersLeft > 0 ? planAgendas(plan).map((id) => findAgenda(id)).filter((a): a is NonNullable<typeof a> => !!a) : []; // 효과가 남은 의제들
+  const pa = live[0] ?? null; // 첫 의제 (나라 정책 방향 · 통제 강도용)
   const policy = pa ? findPolicy(pa.policy) : null; // 나라 정책 방향
   const firstQuarter = !!pa && plan!.quartersLeft === 4; // 첫 분기 (나라 지표 · 국경 변화는 한 번만)
-  const pEntry = policy ? record(sim.chronicle, { turn, kind: 'policy', causes: [], text: `올해의 정책 효과: 「${pa!.name}」 (남은 분기 ${plan!.quartersLeft - 1})` }) : null; // 연대기
-  if (pa && policy && pEntry) applyRegionalPolicy(sim, ctx, pa.profile ?? policy.id, pEntry.id, PLAN_SCALE); // 지역별 효과 (분기마다 0.5배)
-  if (pa) plan!.quartersLeft--; // 한 분기 지남
+  let pEntry: { id: string } | null = null; // 연대기 (첫 의제)
+  for (const a of live) { // 의제마다 지역별 효과 (분기마다 0.5배)
+    const pol = findPolicy(a.policy); // 그 의제의 정책
+    const e = record(sim.chronicle, { turn, kind: 'policy', causes: [], text: `올해의 정책 효과: 「${a.name}」 (남은 분기 ${plan!.quartersLeft - 1})` }); // 연대기
+    pEntry ??= e; // 첫 기록
+    if (pol) applyRegionalPolicy(sim, ctx, a.profile ?? pol.id, e.id, PLAN_SCALE); // 지역별 효과
+  }
+  if (live.length) plan!.quartersLeft--; // 한 분기 지남
   sim.repression = policy?.id === 'security' ? clamp(sim.repression + REPRESSION_PER_SECURITY) : clamp(sim.repression - 3); // 통제 강도 (안 쓰면 천천히 풀림)
   const result = applyPolicy(sim.nation, firstQuarter ? pa!.policy : null, ctx.neighborsOf(sim.nation.owned), random); // 나라 지표 · 독립 · 재통합 (정책은 첫 분기에만)
   sim.nation = { ...result.state, local: sim.nation.local }; // 새 나라 상태 (지역 숨은 변수는 그대로)
@@ -194,7 +202,7 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
   msgs.push(...stepTrade(sim, ctx, random)); // 세계 무역
   msgs.push(...accumulateNeeds(sim, ctx)); // 시설 수요 · 대란
   if (quarterOf(sim.nation.turn) === 4) msgs.push(...spawnTemplate(sim, ctx, random, 'C-01')); // 4분기: 연말 필수 과제 (구 예산안 심의, G-57)
-  const want = 1 + Math.floor(random() * 3); // 이번 턴 사건 1~3개 (G-41 ①)
+  const want = Math.min(1 + Math.floor(random() * 3), isOpen(sim, 'agenda3') ? 3 : 2); // 이번 턴 사건 1 ~ 3개 (G-41 ①, 1년차는 최대 2건 · 2년차부터 3건 — 단계적 공개)
   msgs.push(...spawnIssues(sim, ctx, random, Math.max(sim.decisions.length ? 0 : 1, want - sim.decisions.length))); // 이미 떠 있는 안건만큼 빼고 새 사건
 
   // 4) 사업 진행 · 완공
@@ -221,7 +229,7 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
     msgs.unshift(`📋 ${r.year}년차 결산 — ${r.goal.met ? '목표 달성' : '목표 미달'}${r.risk ? ' · 공천 위험' : ''} · ${yearOf(sim.nation.turn)}년차 시작`); // 알림
     startYear(sim, ctx); // 새해 1월 사진
     if (yearOf(sim.nation.turn) <= 4) snapMap(sim, ctx, `${yearOf(sim.nation.turn)}년차 시작`); // 4년 지도 한 장 (임기 4년 안에서만)
-    dealPlanCards(sim, random); // 새해 올해의 과제 후보 3장
+    dealPlanCards(sim, random, ctx.tagsOf(sim.progress.player.homeUnits[0])); // 새해 올해의 과제 후보 (2년차부터 5장)
   }
   // 7) 출마 · 공천 · 선거 · 중도 실패 (G-59): 4년차 일정 · 주민소환 · 무대응 버티기 차단 → 엔딩
   const cs = careerStep(sim, ctx, turn, random); // 경력 처리

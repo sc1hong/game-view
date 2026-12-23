@@ -29,7 +29,8 @@ function chip(label: string, v: number, gain: boolean, spread: number, unit = ''
 }
 
 // 효과 → 칩 묶음 HTML (spread = 지지 · 조직 · 언론의 오차 폭)
-export function fxChips(fx: Effect | undefined, spread: number, extra: string[] = []): string {
+// max = 숫자 칩 최대 개수 (V-56: 평소 3개 · 1 ~ 2턴은 2개)
+export function fxChips(fx: Effect | undefined, spread: number, extra: string[] = [], max = 99): string {
   if (!fx) return extra.join(''); // 효과 없음
   const out: string[] = []; // 칩 모으기
   if (fx.support) out.push(chip('지지', fx.support, fx.support > 0, spread)); // 지지 (오르면 얻는 것)
@@ -37,7 +38,7 @@ export function fxChips(fx: Effect | undefined, spread: number, extra: string[] 
   if (fx.org) out.push(chip('조직', fx.org, fx.org > 0, spread)); // 조직력
   if (fx.fuel) out.push(chip('민원', fx.fuel, fx.fuel < 0, 0)); // 민원 (줄면 얻는 것, 확실한 값으로 표시)
   if (fx.funds) out.push(chip('자금', fx.funds, fx.funds > 0, 0, '만')); // 자금 (확실한 값)
-  return out.concat(extra).join(''); // 합치기
+  return out.slice(0, max).concat(extra).join(''); // 합치기 (숫자 칩은 max개까지)
 }
 
 // 단순 칩 (카드의 기간 · 이익 범위 같은 글자 칩)

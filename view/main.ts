@@ -13,7 +13,8 @@
 import './style.css';
 // core: 시뮬레이션 진행
 import { createSim, endTurn, resolveDecision, siteFacility, surveyUnit, mySupport, recordTrack, nextRandom } from '../core/sim';
-import { needsPlan, decidePlan, relationOf, stanceOfAgenda, PLAN_SCALE } from '../core/yearplan'; // 올해의 과제 (매년 1분기)
+import { needsPlan, decidePlan, relationOf, stanceOfAgenda, PLAN_SCALE, bigGoal, planLimits, rerollPlanCards, planAgendas } from '../core/yearplan'; // 올해의 과제 (매년 1분기)
+import { isOpen, stepUnlocks, type Feature } from '../core/unlocks'; // 단계적 공개 (V-55)
 import { makeSave, applySave } from '../core/save';
 import { openSavePanel, autoSave, loadAuto, playerId } from './savepanel';
 import type { SimContext } from '../core/sim-types';
@@ -103,6 +104,7 @@ async function start() {
   let picking: string | null = null; // 위치를 고르는 중인 시설 ID
   let pickAt: [number, number] | null = null; // 시설 고르는 중 지도에서 누른 자리 (경도, 위도)
   let busLoaded = false; // 버스정류장 점을 불러왔나
+  const freshMenu = new Set<string>(); // 새로 열린 메뉴 ('새' 점, 누르면 지움)
   let traces: { unit: string; icon: string; label: string; kind: string; until: number; delay: number }[] = []; // 방금 고른 대응의 지도 흔적 (몇 초 뒤 사라짐, delay = 늦게 나타나는 시간)
   const dist = (a?: [number, number], b?: [number, number]) => (a && b ? Math.hypot((a[0] - b[0]) * 0.8, a[1] - b[1]) * 111 : 99); // 두 위치 거리 (km, 근사)
   let mapReady = false; // 지도 준비 완료 여부
@@ -136,11 +138,12 @@ async function start() {
   // 메뉴 띠 그리기 (배지: 진행 = 목표 + 사업 + 안건, 민원 = 민원 수)
   function drawMenu() {
     const p = sim.progress; // 진행 데이터
-    renderMenu($('menu'), MENU_ITEMS, ['map', ...(drawerOpen ? ['progress'] : []), ...(regionOpen ? ['region'] : [])], onMenu, {
+    const gate: Record<string, Feature> = { region: 'region', faction: 'faction', chronicle: 'chronicle', complaints: 'complaints' }; // 단계적 공개로 열리는 메뉴
+    renderMenu($('menu'), MENU_ITEMS.filter((m) => !gate[m.id] || isOpen(sim, gate[m.id])), [...(drawerOpen ? ['progress'] : []), ...(regionOpen ? ['region'] : [])], onMenu, {
       progress: p.goals.length + p.projects.length + p.agendas.length, // 진행 배지
       complaints: p.complaints.length, // 민원 배지 (주홍)
       news: sim.decisions.filter((d) => !d.locked).length, // 신문 배지 = 결정 필요 기사 수 (G-58)
-    });
+    }, [...freshMenu]); // 새로 열린 메뉴 = '새' 점 + 반짝
   }
   // 민원 알림: 오른쪽 아래 구석에 약 5초, 누르면 서랍의 민원 칸으로 (서랍이 열려 있으면 안 띄움)
   function noticeComplaints(text: string) {
@@ -291,16 +294,15 @@ async function start() {
       mapView.setDongLabels(dongLayer && zoom >= 9.5 ? dongUnits.flatMap((u) => world.hierarchy.dongsOf(u)).map((id) => ({ id, text: world.hierarchy.dongName(id), lngLat: dongLayer!.labelOf(id)! })).filter((l) => l.lngLat) : []); // 읍면동 이름표
     }
     // 위 띠
-    const place = player.homeUnits.map((u) => world.unit(u)?.fullName).join(', '); // 내 지역 이름
+    const place = `${player.homeUnits.map((u) => world.unit(u)?.fullName).join(', ')} · ${player.title.match(/구의원|구청장|국회의원|시도지사|대통령/)?.[0] ?? ''}`; // 내 지역 이름 · 자리
     renderTopbar($('topbar'), place, [
-      { label: '지지율', value: `${mySupport(sim)}%` }, // 내 지역 여론조사 평균
-      { label: '조직력', value: `${player.organization}` }, // 조직력
+      { label: '지지율', value: `${mySupport(sim)}%`, note: '목표 50%' }, // 내 지역 여론조사 평균 + 올해 목표선 (V-55)
       { label: '자금', value: `${player.funds.toLocaleString()}만` }, // 자금 (만 원)
-      { label: '신념', value: `${player.belief}` }, // 신념 (G-35)
+      ...(isOpen(sim, 'stats2') ? [{ label: '조직력', value: `${player.organization}` }, { label: '신념', value: `${player.belief}` }] : []), // 2년차부터 조직력 · 신념 (단계적 공개)
     ], dateLabel(sim.nation.turn), (() => { const g = gateOf(sim); return { label: g.label, hint: g.hint, ready: g.ready, year: g.kind === 'year' }; })(), nextTurn); // 1턴 = 1분기 (G-01) · 턴 관문 (G-57)
     // 왼쪽
     renderCharacter($('character'), player, mySupport(sim), (findStance(sim.stance)?.name ?? '') + (sim.stance2 ? ` + ${findStance(sim.stance2)?.name}` : '')); // 캐릭터 (주 + 보조 기조)
-    renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview, (d) => openForecastTree(d, readingOf(sim.progress.aides), sim.progress.aides.slice(0, 2).map((a) => ({ name: a.name, role: a.role, level: a.level ?? 1, dots: abilityDots(a), ...hitsOf(sim, a.name), honest: a.loyalty >= 50 })), sim.predictions ?? [], sim.nation.turn)); // 결재 안건 (사건 → 대응) + 지도 미리보기 + 나비효과 나무
+    renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview, (d) => openForecastTree(d, readingOf(sim.progress.aides), sim.progress.aides.slice(0, 2).map((a) => ({ name: a.name, role: a.role, level: a.level ?? 1, dots: abilityDots(a), ...hitsOf(sim, a.name), honest: a.loyalty >= 50 })), sim.predictions ?? [], sim.nation.turn), { simple: !!sim.unlocked && sim.nation.turn <= 2, traces: isOpen(sim, 'traces') }); // 결재 안건 (사건 → 대응) + 지도 미리보기 + 나비효과 나무
     drawCrumb(); // 위치 경로
     // 지역 현황 서랍 (V-46): 열려 있으면 왼쪽 패널이 캐릭터 · 결재 안건 대신 이것을 보여 줌
     $('left').classList.toggle('region-mode', regionOpen); // 자리 대신하기 (style.css)
@@ -315,9 +317,9 @@ async function start() {
     }
     // 지도 아래 '올해의 과제' 띠 (손패 대신)
     const plan = sim.yearPlan; // 올해의 과제
-    const pa = plan?.agenda ? findAgenda(plan.agenda) : null; // 올해의 정책
+    const pas = planAgendas(plan).map((id) => findAgenda(id)).filter((a): a is NonNullable<typeof a> => !!a); // 올해의 정책들
     const pf = plan?.facility ? findFacility(plan.facility) : null; // 올해의 시설
-    renderPlanBar($('hand'), { year: plan?.year ?? 1, agenda: pa ? { name: pa.name, icon: pa.icon, left: plan!.quartersLeft } : null, facility: pf ? { id: pf.id, name: pf.name, icon: pf.icon, placed: plan!.placed } : null, picking: !!picking }, onFacility); // 띠
+    if (!isOpen(sim, 'plan')) $('hand').innerHTML = ''; else renderPlanBar($('hand'), { year: plan?.year ?? 1, agendas: pas.map((a) => ({ name: a.name, icon: a.icon })), left: plan?.quartersLeft ?? 0, facility: pf ? { id: pf.id, name: pf.name, icon: pf.icon, placed: plan!.placed } : null, picking: !!picking }, onFacility); // 띠
     // 오른쪽
     renderProgressPanel($('right'), { progress: sim.progress, state: sim.nation, needs: sim.needs, trade: sim.trade, unitName, stars: sim.setup.stars, merit: sim.setup.merit }, locate, locateTag, () => setDrawer(false)); // 진행 서랍
     drawMenu(); // 메뉴 배지 갱신
@@ -328,7 +330,7 @@ async function start() {
   // 다음 턴
   function nextTurn() {
     if (sim.career?.ending) { showEnding(); return; } // 임기가 끝났으면 엔딩 화면
-    if (needsPlan(sim)) { planIfNeeded(); return; } // 올해의 과제를 먼저 (정하거나 넘어가기)
+    if (needsPlan(sim)) { if (!isOpen(sim, 'plan')) { (sim.unlocked ??= []).push('plan'); } planIfNeeded(); return; } // 올해의 과제를 먼저 (정하거나 넘어가기)
     const gate = gateOf(sim); // 턴 관문 (G-57: 턴은 벌어서 넘긴다)
     if (!gate.ready) { toast(`결재 안건 ${gate.left}건이 남았습니다. 모두 처리해야 ${gate.kind === 'year' ? '한 해를 마칠' : '다음 분기로 넘어갈'} 수 있어요 (무대응도 결정입니다).`); focusPendingDecision(sim.decisions); refresh(); return; } // 잠김 → 남은 안건으로
     picking = null; // 위치 고르기 취소
@@ -341,6 +343,7 @@ async function start() {
     if (added > 0) noticeComplaints(`🔔 새 민원 ${added}건`); // 민원 알림
     autoSave(save()); // 매 턴 끝 자동 저장 (G-54)
     refresh(); // 화면 갱신
+    runUnlocks(); // 새 분기에 새로 열리는 것 (안전장치 턴 포함)
     const steps = pickBriefing(sim, ctx, pollBefore); // 크게 바뀐 곳 최대 3곳 (G-56 ①)
     const brief = () => runBriefing(steps, $('center'), mapReady ? mapView : { flyTo: () => {}, setPreview: () => {} }, (u) => unitPos.get(u), unitPos.get(sim.progress.player.homeUnits[0]), sim.progress.aides[0]?.name ?? '', planIfNeeded); // 아침 브리핑 → (1분기면) 올해의 과제
     showYearReport(() => (sim.career?.ending ? showEnding() : brief())); // 4분기를 마쳤으면 연말 결산 먼저 → (임기가 끝났으면) 엔딩 · 아니면 새해 브리핑
@@ -385,16 +388,31 @@ async function start() {
 
   // 올해의 과제 창 (매년 1분기, 아직 안 정했으면)
   function planIfNeeded(): void {
-    if (!needsPlan(sim)) return; // 올해 것을 이미 정함
-    openYearPlan({
-      year: yearOf(sim.nation.turn), calendarYear: START_YEAR + yearOf(sim.nation.turn) - 1, funds: sim.progress.player.funds, facilities: FACILITIES,
+    if (!needsPlan(sim) || !isOpen(sim, 'plan')) return; // 올해 것을 이미 정했거나, 1년차 첫 결재 전 (V-57: 첫 결재 뒤 측근이 띄움)
+    const year = yearOf(sim.nation.turn); // N년차
+    const choices = () => ({
+      year, calendarYear: START_YEAR + year - 1, funds: sim.progress.player.funds, facilities: FACILITIES, goal: bigGoal(year), pick: planLimits(year).pick, canReroll: sim.rerollYear !== year, // 큰 목표 · 고를 수 · 다른 후보
       agendas: sim.hand.map((c) => ({ agenda: findAgenda(c.agenda)!, relation: relationOf(sim, c.agenda), stanceName: stanceOfAgenda(c.agenda)?.name ?? '', perQuarter: agendaSupport(c.agenda) })), // 후보 의제
-    }, (agendaId, facilityId) => {
-      toast(...decidePlan(sim, agendaId, facilityId)); // 정하기 (core) + 알림
+    });
+    openYearPlan(choices(), (agendaIds, facilityId) => {
+      toast(...decidePlan(sim, agendaIds, facilityId)); // 정하기 (core) + 알림
       if (facilityId) { picking = facilityId; pickAt = null; } // 시설을 정했으면 바로 위치 고르기
       autoSave(save()); // 저장
       refresh(); // 화면 갱신
-    });
+    }, () => (rerollPlanCards(sim, random, world.unit(sim.progress.player.homeUnits[0])?.tags ?? []) ? choices() : null)); // 다른 후보 보기 (해마다 1회)
+  }
+
+  // 단계적 공개 (V-55): 새로 열린 요소 → 측근 한마디 + 메뉴 '새' 점 · 반짝 (한 번에 최대 2개)
+  function runUnlocks(): void {
+    const fresh = stepUnlocks(sim); // 새로 열린 것
+    if (!fresh.length) return; // 없음
+    const aide = sim.progress.aides[0]?.name ?? '측근'; // 말하는 측근
+    toast(...fresh.map((f) => `💬 ${aide}: ${f.say}`)); // 측근 한마디
+    const menuOf: Partial<Record<Feature, string>> = { region: 'region', faction: 'faction', chronicle: 'chronicle', complaints: 'complaints' }; // 메뉴로 열리는 것
+    fresh.forEach((f) => { if (menuOf[f.id]) freshMenu.add(menuOf[f.id]!); }); // 메뉴 '새' 점
+    if (fresh.some((f) => f.id === 'modes' || f.id === 'trueTab')) drawModes(); // 지도 모드 다시 그리기
+    refresh(); // 화면 갱신
+    if (fresh.some((f) => f.id === 'plan')) setTimeout(planIfNeeded, 900); // 올해의 과제는 측근 말 뒤에 창으로
   }
 
   // 올해의 시설: 위치 고르기 모드 켜기 / 끄기 (지도 아래 띠의 "위치 정하기")
@@ -432,6 +450,7 @@ async function start() {
     const d = sim.decisions.find((x) => x.id === decisionId); // 고른 안건
     const o = d?.options.find((x) => x.id === optionId); // 고른 대응
     toast(...resolveDecision(sim, ctx, decisionId, optionId, random)); // 처리 (core) + 알림
+    setTimeout(runUnlocks, 600); // 첫 결재 뒤 '올해의 과제' 등 새로 열리는 것
     if (d?.unit && o) { // 지도 흔적 잠깐 띄우기 (매 턴 흔적 = 움직임, V-52)
       const tr = traceOf(d, o); // 흔적 종류
       const start = Date.now(); // 시작 시각
@@ -493,13 +512,13 @@ async function start() {
 
   // 메뉴 띠 항목을 눌렀을 때
   function onMenu(id: string) {
+    if (freshMenu.delete(id)) drawMenu(); // '새' 점 지우기
     if (id === 'progress') setDrawer(!drawerOpen); // 진행 서랍 열기 / 닫기
     else if (id === 'region') setRegion(!regionOpen); // 지역 현황 서랍 (왼쪽 자리 대신하기)
     else if (id === 'complaints') openComplaints(); // 민원 → 서랍의 민원 칸
     else if (id === 'chronicle') openChronicle(sim.chronicle, null, locate); // 연대기
     else if (id === 'news') openPaper(buildPaper(sim, ctx), dateLabel(sim.nation.turn), (did) => { const d = sim.decisions.find((x) => x.id === did); if (d) showArticle(d); }, locate); // 신문 4면 (결재 기사 → 기사 크게 보기)
-    else if (id === 'save') openSavePanel(save, (d) => { applySave(sim, d); afterLoad(`불러왔다: ${d.label}`); }, () => { applySave(sim, { ...save(), sim: createSim(ctx, sim.setup, sim.seed) }); afterLoad(`시드 ${sim.seed}로 처음부터 다시 시작했다.`); }, (m) => toast(m), downloadTransit); // 저장 · 불러오기
-    else if (id === 'papers') toast(`결재 대기 안건 ${sim.decisions.length}건 (왼쪽 결재 안건)`); // 서류
+    else if (id === 'settings') openSavePanel(save, (d) => { applySave(sim, d); afterLoad(`불러왔다: ${d.label}`); }, () => { applySave(sim, { ...save(), sim: createSim(ctx, sim.setup, sim.seed) }); afterLoad(`시드 ${sim.seed}로 처음부터 다시 시작했다.`); }, (m) => toast(m), downloadTransit); // 저장 · 불러오기
     else if (id !== 'map') toast(`${MENU_ITEMS.find((m) => m.id === id)?.label}: 준비 중`); // 준비 중
   }
   setDrawer(drawerOpen); // 저장된 서랍 상태 반영 (+ 메뉴 그리기)
@@ -507,14 +526,14 @@ async function start() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerOpen) setDrawer(false); });
 
   // 지도 모드 버튼
-  const READY_MODES = ['base', 'poll', 'true', 'events', 'industry', 'transit']; // 구현된 모드
+  const READY_MODES = ['base', 'poll', 'true', 'industry', 'transit']; // 구현된 모드 (인구 · 땅은 데이터를 넣은 뒤)
   const drawModes = () => renderMapModes($('map-modes'), mapMode, (id) => {
     if (!READY_MODES.includes(id)) { toast(`지도 모드 「${MAP_MODES.find((m) => m.id === id)?.label}」: 준비 중`); return; } // 준비 중
     mapMode = id; // 모드 바꾸기
     if (id === 'true' && !world.unitIds.some((u) => sim.opinion[u].surveyed)) toast('아직 조사한 지역이 없다. 시군구를 눌러 "여론조사 의뢰"를 해 보세요.'); // 안내
     drawModes(); // 버튼 다시 그리기
     refresh(); // 지도 갱신
-  });
+  }, ['base', 'poll', ...(isOpen(sim, 'modes') ? ['transit', 'industry'] : [])], isOpen(sim, 'trueTab')); // 보이는 모드 (단계적 공개) · 여론 안 '조사한 민심' 탭
   drawModes(); // 처음 그리기
   refresh(); // 패널 먼저 그리기 (지도는 아직 준비 중)
 

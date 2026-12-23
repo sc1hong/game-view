@@ -14,6 +14,13 @@ import type { Player } from '../core/progress';
 import type { Decision } from '../core/sim-types';
 import { fxChips } from './chips';
 import { traceOf } from '../core/traces'; // 선택지마다 지도 흔적 1종 (G-56 ③ · V-52)
+import { ICON } from './icons'; // 선 아이콘 (V-56)
+
+// 흔적 꼬리표: 종류 → 선 아이콘 + 글자 (민심 색은 기본값이라 꼬리표 없음, V-56)
+const TRACE_TAG: Record<string, [string, string]> = { spread: ['spread', '민원 번짐'], move: ['move', '이사'], banner: ['banner', '현수막'], build: ['build', '건물 생김'], land: ['landchg', '땅 바뀜'] };
+
+// 결재 패널 보기 방식 (단계적 공개): simple = 1 ~ 2턴 (대응 2개 + 무대응 · 숫자 칩 2개), traces = 흔적 꼬리표를 보일지
+export interface DecisionView { simple: boolean; traces: boolean }
 
 // 단순 실루엣 초상 (SVG, 먹색)
 const PORTRAIT = '<svg width="32" height="32" viewBox="0 0 30 30"><circle cx="15" cy="11" r="6" fill="currentColor"/><path d="M3 30c1-8 6-11 12-11s11 3 12 11z" fill="currentColor"/></svg>';
@@ -45,7 +52,7 @@ let userCollapsed = false;
 // decisions = 이번 턴 안건, spreadOf = 안건 지역의 예상 오차 폭, onChoose = 대응 고르기, onTrace = 배경 보기
 // onHover = 선택지에 마우스를 올렸을 때 (지도 미리보기, 없으면 null로 끔)
 // onTree = 나비효과 나무 보기 (V-47)
-export function renderDecision(container: HTMLElement, decisions: Decision[], spreadOf: (d: Decision) => number, onChoose: (decisionId: string, optionId: string) => void, onTrace: (entryId: string) => void, onHover: (d: Decision | null, optionId: string | null) => void = () => {}, onTree: (d: Decision) => void = () => {}): void {
+export function renderDecision(container: HTMLElement, decisions: Decision[], spreadOf: (d: Decision) => number, onChoose: (decisionId: string, optionId: string) => void, onTrace: (entryId: string) => void, onHover: (d: Decision | null, optionId: string | null) => void = () => {}, onTree: (d: Decision) => void = () => {}, view: DecisionView = { simple: false, traces: true }): void {
   const open = decisions.filter((d) => !d.locked).length; // 아직 안 고른 안건 수
   if (viewIdx >= decisions.length) viewIdx = Math.max(0, decisions.length - 1); // 번호가 넘치면 마지막으로
   const d = decisions[viewIdx] ?? null; // 지금 보는 안건
@@ -59,14 +66,14 @@ export function renderDecision(container: HTMLElement, decisions: Decision[], sp
 
   // 대응 선택지 (잠긴 안건은 고른 것만 강조, 나머지는 흐리게)
   const opts = d
-    ? d.options.map((o, i) => {
+    ? (view.simple && d.kind === 'issue' ? d.options.filter((o) => o.id === 'none' || d.options.filter((x) => x.id !== 'none' && x.id !== 'stance').indexOf(o) >= 0 && d.options.filter((x) => x.id !== 'none' && x.id !== 'stance').indexOf(o) < 2) : d.options).map((o, i) => {
         const picked = d.locked === o.id ? ' picked' : ''; // 고른 대응
-        const fx = fxChips(o.fx, spreadOf(d)); // 숫자 칩 (얻는 것 = 테두리 / 대가 = 채움, 범위 + 오차 막대)
+        const fx = fxChips(o.fx, spreadOf(d), [], view.simple ? 2 : 3); // 숫자 칩 (얻는 것 = 테두리 / 대가 = 채움, 범위 + 오차 막대) — 최대 3개, 1 ~ 2턴은 2개
         const st = o.stance === 'fit' ? '<span class="st fit" title="내 기조와 맞음 → 신념 ↑, 지지 ×1.2">기조 ✓</span>' : o.stance === 'fit2' ? '<span class="st fit" title="보조 기조와 맞음 → 지지 ×1.1">보조 ✓</span>' : o.stance === 'clash' ? '<span class="st clash" title="내 기조와 어긋남 → 신념 ↓, 지지 ×0.8">기조 ✗</span>' : ''; // 기조 표시
         const tr = traceOf(d, o); // 이 대응이 지도에 남길 흔적
         return `<button class="choice${picked}" data-opt="${o.id}" ${d.locked ? 'disabled' : ''}>
           <span class="no">${o.id === 'none' ? '–' : i + 1}</span>
-          <span class="txt"><b>${o.label}</b>${o.means && o.means !== '—' ? `<span class="means">${o.means}</span>` : ''}${st}<span class="trace-chip t-${tr.kind}" title="지도 흔적: ${tr.label}">${tr.icon}</span>
+          <span class="txt"><b>${o.label}</b>${o.means && o.means !== '—' ? `<span class="means">${o.means}</span>` : ''}${st}${view.traces && TRACE_TAG[tr.kind] ? `<span class="trace-chip t-${tr.kind}" title="지도 흔적: ${tr.label}">${ICON[TRACE_TAG[tr.kind][0]]}<span class="tl">${TRACE_TAG[tr.kind][1]}</span></span>` : ''}
             <span class="fx">${fx || `<span class="c">${o.hint}</span>`}</span></span>
           ${picked ? '<span class="stamp">결정</span>' : ''}
         </button>`; // 대응 한 줄 (고른 것에는 인주 도장)

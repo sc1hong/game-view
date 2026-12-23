@@ -11,6 +11,7 @@
 import type { Sim, SimContext } from './sim-types';
 import { record } from './chronicle';
 import { yearOf, START_YEAR } from './calendar';
+import { planAgendas } from './yearplan';
 
 // 생활기록부 등급
 export type Grade = '수' | '우' | '미' | '양' | '가';
@@ -69,6 +70,7 @@ export function closeYear(sim: Sim, ctx: SimContext, turn: number): YearReport {
   const home = p.homeUnits; // 내 지역
   const built = sim.chronicle.filter((e) => e.turn >= ys.turn && e.turn <= turn && e.text.includes('완공') && (!e.unit || home.includes(e.unit))).length; // 올해 내 지역 완공 수
   const dOrg = p.organization - ys.org, dBelief = p.belief - ys.belief; // 조직 · 신념 변화
+  const done = sim.yearPlan?.year === yearOf(turn) ? planAgendas(sim.yearPlan).length + (sim.yearPlan.placed ? 1 : 0) : 0; // 올해의 과제 이행 수
   // 과목 5개
   const subjects = [
     { name: '지지율', grade: grade(support, [60, 55, 50, 45]), note: `${ys.support}% → ${support}% (목표 ${GOAL}%)` },
@@ -76,6 +78,7 @@ export function closeYear(sim: Sim, ctx: SimContext, turn: number): YearReport {
     { name: '사업 · 공약', grade: (built >= 2 ? '수' : built === 1 ? '우' : '미') as Grade, note: built ? `내 지역 완공 ${built}건` : '올해 완공된 사업 없음' },
     { name: '조직', grade: grade(dOrg, [5, 1, -2, -6]), note: `조직력 ${sign(dOrg)}` },
     { name: '신념', grade: grade(dBelief, [6, 2, -2, -6]), note: `신념 ${sign(dBelief)} (기조와 맞는 결정이 쌓이면 오름)` },
+    { name: '과제 이행', grade: (done >= 3 ? '수' : done === 2 ? '우' : done === 1 ? '미' : '양') as Grade, note: done ? `올해의 과제 ${done}건 이행 (정책 ${planAgendas(sim.yearPlan).length} · 시설 ${sim.yearPlan?.placed ? 1 : 0})` : '올해의 과제를 정하지 않았음' },
   ];
   // 연간 목표 · 보상
   const met = support >= GOAL; // 달성
@@ -91,6 +94,7 @@ export function closeYear(sim: Sim, ctx: SimContext, turn: number): YearReport {
     sim.progress.aides.forEach((a) => (a.loyalty = clamp(a.loyalty - 2))); // 측근이 흔들림
     rewards.push('당 신임 −10', '측근 충성 −2');
   }
+  if (done) { sim.trust = clamp((sim.trust ?? before) + done * 2); rewards.push(`과제 이행 ${done}건 → 당 신임 +${done * 2}`); } // 채택 과제 → 당 신임
   const risk = (sim.missStreak ?? 0) >= 2; // 2년 연속 미달 = 공천 위험
   if (risk) rewards.push('⚠ 2년 연속 목표 미달 — 다음 공천이 위험하다');
   const year = yearOf(turn); // N년차
