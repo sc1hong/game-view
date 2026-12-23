@@ -14,6 +14,30 @@ import type { EventTemplate } from './catalog';
 
 export const MORE_EVENTS: EventTemplate[] = [
   // ── 정기 사건 (G-46 ① 달력 · G-57 연말 필수 과제) ──
+  // 승진 · 엔딩 (G-59): C-02 출마 결정 · C-03 공천 탈락 뒤 · C-04 선거 전 돌발 · C-05 주민소환 (core/career.ts가 띄우고 결과를 반영)
+  { id: 'C-02', kind: '🏛', calendar: true, tags: [], object: '다음 선거 출마', axes: [12], title: '[4년차 필수] 다음 선거, 어디에 나설 것인가', desc: '임기 마지막 해. 출마할 자리를 정해야 공천 준비가 시작된다. 큰 자리일수록 당선선이 높다 (재선 ×0.8 · 구청장 ×1.0 · 국회의원 ×1.1).',
+    responses: [
+      { id: 'a', means: '—', label: '구의원 재선 (당선선 낮음)', fx: { org: 1 } },
+      { id: 'b', means: '—', label: '구청장 도전', fx: { org: -1, press: 1 } },
+      { id: 'c', means: '—', label: '국회의원 도전 (당선선 높음)', fx: { org: -2, press: 2 } },
+    ], none: { org: -1 } },
+  { id: 'C-03', kind: '👤', calendar: true, tags: [], object: '공천 탈락', axes: [12], title: '[필수] 공천을 받지 못했다 — 무소속으로라도 나설까', desc: '당은 다른 사람을 택했다. 무소속이면 득표율 −10%p를 안고 싸워야 한다.',
+    responses: [
+      { id: 'a', means: '—', label: '무소속 출마 (득표 −10%p)', fx: { org: -3 } },
+      { id: 'b', means: '—', label: '불출마 — 야인으로 다음을 기약', fx: { org: 2 } },
+    ], none: { org: -2 } },
+  { id: 'C-04', kind: '📰', calendar: true, tags: [], object: '선거 전 의혹', axes: [12], title: '[선거 직전 필수] 상대 진영의 의혹 제기 — 토론회가 코앞이다', desc: '선거를 한 분기 앞두고 내 공약과 측근을 겨냥한 의혹이 터졌다. 대응에 따라 득표율이 흔들린다 (−8 ~ +8%p).',
+    responses: [
+      { id: 'a', means: '구의회 발언', label: '근거 자료로 정면 해명', fx: { press: 2, org: -1 } },
+      { id: 'b', means: '현장 방문', label: '맞불 — 상대 약점 공개', fx: { press: -1, org: 2 } },
+      { id: 'c', means: '—', label: '침착하게 공약으로만', fx: { press: 1 } },
+    ], none: { press: -2 } },
+  { id: 'C-05', kind: '⚠', calendar: true, tags: [], object: '주민소환', axes: [12], title: '[필수] 주민소환 청구 — 서명이 기준을 넘었다', desc: '지지율이 바닥을 친 채 회복하지 못했다. 소환 투표가 열린다. 어떻게 맞설 것인가.',
+    responses: [
+      { id: 'a', means: '현장 방문', label: '공개 사과 · 쇄신안', fx: { org: -1, press: 2 } },
+      { id: 'b', means: '구의회 발언', label: '정면 돌파', fx: { org: 2, press: -2 } },
+      { id: 'c', means: '—', label: '사퇴', fx: {} },
+    ], none: { press: -2 } },
   { id: 'C-01', kind: '🏛', calendar: true, tags: [], title: '[연말 필수] 구 예산안 심의 표결 — 내년 살림을 정한다', desc: '구청이 낸 내년 예산안이 본회의에 올라왔다. 이 표결을 마쳐야 한 해를 마칠 수 있다. 기권(무대응)도 기록에 남는다.',
     responses: [
       { id: 'a', means: '구의회 발언', label: '원안 찬성', fx: { org: 2, press: 1 }, fits: ['fiscal'] },

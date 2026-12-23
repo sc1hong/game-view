@@ -47,7 +47,10 @@ import { runBriefing } from './briefing'; // 아침 브리핑 화면 (V-48)
 import { traceOf } from '../core/traces'; // 지도 흔적 (G-56 ③)
 import { stationsIn, busDensity, busStopsIn, linesIn, nearestLines, transitLinesGeo, transitStationsGeo, exportTransit, loadBusStops, TRANSIT_ATTRIBUTION } from '../engine/transit'; // 교통 (실제 노선 · 역 · 버스정류장)
 import { metroCount, gainWord } from '../core/transit'; // 지하철역 효과 규칙
-import { openLinePick } from './linepick'; // 지하철 노선 고르기 창 // 측근 → 나무 읽기 방식 (경험 = 깊이 · 능력 = 정확도 · 충성 = 정직함)
+import { openLinePick } from './linepick'; // 지하철 노선 고르기 창
+import { openEnding } from './ending'; // 엔딩 화면 (G-59)
+import type { EndingKind } from '../core/career';
+import { newSeed } from '../core/rng'; // 측근 → 나무 읽기 방식 (경험 = 깊이 · 능력 = 정확도 · 충성 = 정직함)
 import { renderRegion } from './regionpanel';
 import { openForecastTree } from './tree';
 import { minimapSvg } from './minimap';
@@ -324,6 +327,7 @@ async function start() {
 
   // 다음 턴
   function nextTurn() {
+    if (sim.career?.ending) { showEnding(); return; } // 임기가 끝났으면 엔딩 화면
     if (needsPlan(sim)) { planIfNeeded(); return; } // 올해의 과제를 먼저 (정하거나 넘어가기)
     const gate = gateOf(sim); // 턴 관문 (G-57: 턴은 벌어서 넘긴다)
     if (!gate.ready) { toast(`결재 안건 ${gate.left}건이 남았습니다. 모두 처리해야 ${gate.kind === 'year' ? '한 해를 마칠' : '다음 분기로 넘어갈'} 수 있어요 (무대응도 결정입니다).`); focusPendingDecision(sim.decisions); refresh(); return; } // 잠김 → 남은 안건으로
@@ -339,7 +343,7 @@ async function start() {
     refresh(); // 화면 갱신
     const steps = pickBriefing(sim, ctx, pollBefore); // 크게 바뀐 곳 최대 3곳 (G-56 ①)
     const brief = () => runBriefing(steps, $('center'), mapReady ? mapView : { flyTo: () => {}, setPreview: () => {} }, (u) => unitPos.get(u), unitPos.get(sim.progress.player.homeUnits[0]), sim.progress.aides[0]?.name ?? '', planIfNeeded); // 아침 브리핑 → (1분기면) 올해의 과제
-    showYearReport(brief); // 4분기를 마쳤으면 연말 결산 먼저 → 새해 브리핑 (평가 round 1: 순서)
+    showYearReport(() => (sim.career?.ending ? showEnding() : brief())); // 4분기를 마쳤으면 연말 결산 먼저 → (임기가 끝났으면) 엔딩 · 아니면 새해 브리핑
   }
 
   // 연말 결산 창 (아직 안 본 성적표가 있으면)
@@ -352,6 +356,31 @@ async function start() {
     const ids = new Set([...home, ...home.flatMap((u) => world.unitNeighbors(u))]); // 내 지역 + 이웃
     const feats = world.units.features.filter((f) => ids.has(f.properties.id)); // 그릴 시군구
     openYearReport(r, feats, home, () => openChronicle(sim.chronicle, null, locate), locate, () => { refresh(); after(); }); // 창 열기 → 닫으면 다음 일 (새해 브리핑 → 올해의 과제)
+  }
+
+  // 엔딩 화면 (G-59): 당선이면 지도가 시도로 물러나는 '범위가 열리는 장면' 뒤에
+  function showEnding() {
+    const e = sim.career?.ending; // 엔딩
+    if (!e) return; // 아직 아님
+    const home = sim.progress.player.homeUnits; // 내 지역
+    const ids = new Set([...home, ...home.flatMap((u) => world.unitNeighbors(u))]); // 내 지역 + 이웃
+    const win = e.kind === 'reelect' || e.kind === 'mayor' || e.kind === 'assembly'; // 당선
+    let seen: EndingKind[] = []; // 이 브라우저에서 본 엔딩 (엔딩 도감)
+    try { seen = JSON.parse(localStorage.getItem('gv.endings') ?? '[]'); if (!seen.includes(e.kind)) { seen.push(e.kind); localStorage.setItem('gv.endings', JSON.stringify(seen)); } } catch { seen = [e.kind]; } // 저장소를 못 쓰면 이번 것만
+    const hits = sim.progress.aides.slice(0, 2).map((a) => { const mine = (sim.predictions ?? []).map((p) => ({ p, x: p.preds.find((q) => q.aide === a.name) })).filter((m) => m.x); return { name: a.name, hits: mine.filter((m) => Math.abs(m.x!.value - m.p.actual) <= m.x!.err).length, total: mine.length }; }); // 임기 전체 적중
+    const aide = sim.progress.aides[0]; // 첫 측근
+    const open = () => openEnding({
+      ending: e, history: sim.mapHistory ?? [], features: world.units.features.filter((f) => ids.has(f.properties.id)), home, aideHits: hits, seen,
+      aideLine: { name: aide ? `${aide.name} · ${aide.role}` : '측근', text: win ? '해냈습니다. 이제 더 넓은 판입니다 — 오늘 밤만 기뻐하시죠.' : '여기서 끝이 아닙니다. 무엇이 갈랐는지 알았으니, 다음엔 다르게 갈 수 있습니다.' },
+    }, {
+      onSameSeed: () => { applySave(sim, { ...save(), sim: createSim(ctx, sim.setup, sim.seed) }); afterLoad(`시드 ${sim.seed}로 처음부터 다시 시작했다.`); }, // 같은 시드
+      onNewRegion: () => { try { localStorage.removeItem('gv.save.auto'); } catch { /* 무시 */ } location.reload(); }, // 시작 화면으로
+      onRise: () => { applySave(sim, { ...save(), sim: createSim(ctx, sim.setup, newSeed()) }); afterLoad('같은 지역에서 새 판을 시작했다. 다시 일어선다.'); }, // 재기 (새 시드)
+    });
+    e.shown = true; // 봤음
+    const sidoCenter = unitPos.get(home[0]); // 내 지역 위치
+    if (win && mapReady && sidoCenter) { mapView.flyTo(sidoCenter, 7); setTimeout(open, 1500); } // 당선: 지도가 물러나며 범위가 열림 → 엔딩
+    else open(); // 실패: 바로 되짚기
   }
 
   // 올해의 과제 창 (매년 1분기, 아직 안 정했으면)
@@ -459,7 +488,7 @@ async function start() {
     const home = unitPos.get(sim.progress.player.homeUnits[0]); // 내 지역
     if (mapReady && home) mapView.flyTo(home, 9); // 이동
     toast(msg); // 알림
-    planIfNeeded(); // 1분기인데 올해 과제를 안 정한 세이브면
+    if (sim.career?.ending) showEnding(); else planIfNeeded(); // 끝난 판이면 엔딩, 1분기인데 올해 과제를 안 정한 세이브면 과제 창
   }
 
   // 메뉴 띠 항목을 눌렀을 때

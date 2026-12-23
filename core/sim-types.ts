@@ -16,6 +16,7 @@ import type { YearStart, YearReport } from './yearend';
 import type { YearPlan } from './yearplan';
 import type { TransitEdit } from './transit';
 import type { Prediction } from './predict';
+import type { Career } from './career';
 
 // 결정 패널의 선택지 하나
 export interface DecisionOption {
@@ -91,6 +92,8 @@ export interface Sim {
   catalogSeen?: Record<string, number>; // 사건 틀 → 마지막으로 뜬 턴 (쿨다운: 10턴 0 · 그 뒤 6턴 × 0.5)
   lastAxes?: number[]; // 직전 턴에 뜬 사건들의 축 (같은 축 연속 × 0.4)
   phraseCount?: Record<string, number>; // 기조 대응 문구 → 나온 횟수 (2번을 넘으면 변형 문장)
+  career?: Career; // 출마 · 공천 · 선거 · 중도 실패 · 엔딩 (core/career.ts)
+  mapHistory?: { label: string; poll: Record<string, number> }[]; // 해마다 찍은 여론 지도 (엔딩 4년 지도)
   track: HomeTrack; // 내 지역 기록 (V-46 지역 현황: 6턴 꺾은선 · 내 기여분)
   seed: number; // 이 판의 시드 (G-54: 같은 시드 + 같은 선택 = 같은 판)
   rngState: number; // 시드 난수의 지금 상태 (저장하면 이어서 같은 난수가 나옴)

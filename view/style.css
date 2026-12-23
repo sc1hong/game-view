@@ -633,3 +633,28 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 /* 민원 물결 (V-52 ①: 먹 물결이 거리만큼 늦게 이웃으로 번짐, 잠깐 떴다 사라짐) */
 .mk-trace-ripple { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; font-size: var(--t-m); color: var(--meok); background: rgba(251,248,241,.6); border: 1.5px solid rgba(43,42,39,.55); pointer-events: none; opacity: 0; animation: ripple 3.6s ease-out forwards; } /* 위치 transform은 건드리지 않음 */
 @keyframes ripple { 0% { opacity: 0; box-shadow: 0 0 0 0 rgba(43,42,39,.45); } 12% { opacity: 1; } 45% { box-shadow: 0 0 0 22px rgba(43,42,39,0), 0 0 0 10px rgba(43,42,39,.15); } 80% { opacity: .9; } 100% { opacity: 0; box-shadow: 0 0 0 30px rgba(43,42,39,0); } }
+
+/* 엔딩 화면 (G-59) — 먹 · 회색 (금은 내 선거구 전용) */
+.modal.ending-modal { width: min(940px, 96vw); max-height: 94vh; }
+.ending-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.end-card { border: 1px solid #d8d4c8; border-radius: 8px; padding: 10px 14px; background: #fbfaf6; }
+.end-card h3 { margin: 0 0 8px; font-size: var(--t-m); } .end-main { grid-column: 1 / -1; }
+.end-main h2 { margin: 0 0 6px; font-size: var(--t-l); } .end-main p { margin: 4px 0; }
+.end-vote { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: var(--t-xs); } /* 득표율 막대 */
+.end-vote .bar { position: relative; flex: 1; height: 12px; border-radius: 6px; background: #ECE8DF; overflow: visible; }
+.end-vote .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--meok); }
+.end-vote .bar em { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #8F8A80; } /* 당선선 */
+.end-open { margin: 8px 0 0; padding-left: 18px; line-height: 1.7; }
+.end-seeds { margin: 0; padding-left: 20px; line-height: 1.6; }
+.end-map { aspect-ratio: 420 / 240; } .end-map svg { width: 100%; height: 100%; display: block; }
+.end-time { display: flex; align-items: center; gap: 8px; margin-top: 6px; } .end-time input { flex: 1; accent-color: #2B2A27; }
+.end-time button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--meok); background: #fff; cursor: pointer; }
+.end-hits { margin: 0 0 8px; padding-left: 18px; line-height: 1.7; }
+.end-card .tip { display: flex; gap: 8px; } .end-card .tip-face { width: 28px; height: 28px; border-radius: 50%; background: var(--meok); color: #fff; display: grid; place-items: center; flex: none; } .end-card .tip p { margin: 0; }
+.end-dex { grid-column: 1 / -1; } .dex { display: flex; flex-wrap: wrap; gap: 6px; }
+.dex-item { padding: 4px 10px; border-radius: 14px; border: 1px dashed #CFC9BE; color: var(--meok3); font-size: var(--t-xs); }
+.dex-item.got { border-style: solid; color: var(--meok); background: #F1EDE4; } .dex-item.now { border-color: var(--meok); font-weight: 700; }
+.end-foot { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
+.end-foot button { padding: 8px 16px; border-radius: 6px; border: 1px solid var(--meok); background: #fff; cursor: pointer; }
+.end-foot .end-rise { background: var(--meok); color: #fff; font-weight: 700; }
+@media (max-width: 760px) { .ending-body { grid-template-columns: 1fr; } }

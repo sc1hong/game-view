@@ -18,6 +18,7 @@ import { averagePoll } from './opinion';
 import { quarterOf } from './calendar';
 import { record } from './chronicle';
 import { recordPredictions } from './predict';
+import { applyCareerChoice } from './career';
 import { shiftTruth } from './opinion';
 
 // 숫자를 0 ~ 100 사이로 자르는 도구
@@ -243,6 +244,7 @@ export function resolveIssue(sim: Sim, ctx: SimContext, d: Decision, optionId: s
   if (!opt || d.locked) return []; // 없거나 이미 잠겼으면 무시
   d.locked = optionId; // 잠금 (되돌리기 없음)
   if (d.catalogId && optionId !== 'none') (sim.catalogDone ??= []).push(d.catalogId); // 겪은 사건 틀 (이어지는 사건 조건)
+  if (d.catalogId && /^C-0[2-5]$/.test(d.catalogId)) applyCareerChoice(sim, d.catalogId, optionId, random); // 출마 · 공천 · 선거 · 소환 (G-59)
   const unit = d.unit!; // 사건 지역
   const turn = sim.nation.turn; // 지금 턴
   const entry = record(sim.chronicle, { turn, kind: 'decision', unit, causes: [d.origin], text: `${d.title} → 「${opt.label}」` }); // 결정 기록

@@ -20,6 +20,7 @@ import { initTrade, stepTrade } from './trade';
 import { spawnIssues, resolveIssue, carryOverIssues, spawnTemplate } from './issues';
 import { isYearEnd, quarterOf, yearOf } from './calendar';
 import { startYear, closeYear } from './yearend';
+import { careerStep, snapMap } from './career';
 import { findAgenda, findOrigin, findStance, STANCES } from './stances';
 import { initRegionStats, stepRegionStats } from './regionstats';
 import { mulberry32, newSeed } from './rng';
@@ -97,6 +98,7 @@ export function createSim(ctx: SimContext, setup: SimSetup, seed: number = newSe
   dealPlanCards(sim, random); // 1년차 올해의 과제 후보 3장
   recordTrack(sim, ctx, random); // 첫 기록
   startYear(sim, ctx); // 1년차 1월 사진 (연말 비교용, G-57)
+  snapMap(sim, ctx, '1년차 시작'); // 4년 지도 첫 장 (엔딩 타임랩스)
   return sim; // 시작 상태 반환
 }
 
@@ -218,7 +220,12 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
     const r = closeYear(sim, ctx, turn); // 성적표 · 보상 · 대가
     msgs.unshift(`📋 ${r.year}년차 결산 — ${r.goal.met ? '목표 달성' : '목표 미달'}${r.risk ? ' · 공천 위험' : ''} · ${yearOf(sim.nation.turn)}년차 시작`); // 알림
     startYear(sim, ctx); // 새해 1월 사진
+    if (yearOf(sim.nation.turn) <= 4) snapMap(sim, ctx, `${yearOf(sim.nation.turn)}년차 시작`); // 4년 지도 한 장 (임기 4년 안에서만)
     dealPlanCards(sim, random); // 새해 올해의 과제 후보 3장
   }
+  // 7) 출마 · 공천 · 선거 · 중도 실패 (G-59): 4년차 일정 · 주민소환 · 무대응 버티기 차단 → 엔딩
+  const cs = careerStep(sim, ctx, turn, random); // 경력 처리
+  msgs.push(...cs.msgs); // 알림
+  for (const id of cs.spawn) msgs.push(...spawnTemplate(sim, ctx, random, id)); // 다음 턴 필수 사건 (출마 결정 · 선거 전 돌발 · 공천 탈락 뒤 · 주민소환)
   return msgs; // 알림 반환
 }
