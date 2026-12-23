@@ -43,10 +43,14 @@ export function openYearPlan(c0: PlanChoices, onDecide: (agendaIds: string[], fa
 
   const draw = () => {
     const agendaCards = c.agendas.map(({ agenda: a, relation, stanceName, perQuarter }) => {
-      const poor = c.funds < a.cost; // 자금 부족
-      const belief = BELIEF_BY_RELATION[relation]; // 신념 변화
       const on = picked.includes(a.id); // 골랐나
-      return `<button class="pcard plan-card ${on ? 'on' : ''} rel-${relation}" data-agenda="${a.id}" ${poor || (!on && picked.length >= c.pick) ? 'disabled' : ''} title="${a.desc}">
+      const spent = picked.filter((id) => id !== a.id).reduce((s, id) => s + (c.agendas.find((x) => x.agenda.id === id)?.agenda.cost ?? 0), 0); // 다른 고른 카드 비용
+      const left = c.funds - spent; // 남은 자금
+      const poor = !on && left < a.cost; // 자금 부족 (이미 고른 카드 비용을 뺀 남은 자금으로)
+      const full = !on && picked.length >= c.pick; // 이미 최대 개수
+      const why = poor ? `자금 부족 — 남은 자금 ${left.toLocaleString()}만` : full ? `최대 ${c.pick}개 — 고른 카드를 하나 빼면 고를 수 있음` : ''; // 못 고르는 이유 (평가 round 2: 이유 안내)
+      const belief = BELIEF_BY_RELATION[relation]; // 신념 변화
+      return `<button class="pcard plan-card ${on ? 'on' : ''} rel-${relation}" data-agenda="${a.id}" ${poor || full ? 'disabled' : ''} title="${why || a.desc}">
         <span class="ct">${stanceName} <span class="rel">${RELATION_LABEL[relation]}</span></span>
         <span class="art">${a.icon}</span>
         <b class="cn">${a.name}</b>
@@ -54,8 +58,9 @@ export function openYearPlan(c0: PlanChoices, onDecide: (agendaIds: string[], fa
         <span class="cc fx">
           <span class="${perQuarter >= 0 ? 'g' : 'c'}" title="내 지역 지지, 분기마다 · 네 분기 동안">분기마다 지지 <b>${sign(perQuarter)}</b></span>
           ${belief ? `<span class="${belief > 0 ? 'g' : 'c'}">신념 <b>${sign(belief)}</b></span>` : ''}
-          ${a.cost ? `<span class="c">자금 <b>−${a.cost}만</b>${poor ? ' (부족)' : ''}</span>` : ''}
+          ${a.cost ? `<span class="c">자금 <b>−${a.cost}만</b></span>` : ''}
         </span>
+        ${why ? `<span class="plan-why">${why}</span>` : ''}
         ${on ? '<span class="stamp">선택</span>' : ''}
       </button>`; // 의제 카드
     }).join('');

@@ -103,6 +103,7 @@ export function resolveSiting(sim: Sim, ctx: SimContext, d: Decision, method: st
   const where = ctx.unitName(unit); // 지역 이름
   const label = d.options.find((o) => o.id === method)?.label ?? method; // 방식 이름
   const entry = record(sim.chronicle, { turn, kind: 'facility', unit, causes: [d.origin], text: `${f.name} 입지 → 「${label}」 (${where})` }); // 결정 기록
+  (sim.causeAxes ??= {})[entry.id] = [1]; (sim.causeObjects ??= {})[entry.id] = f.name; // 시설 입지 = 님비 축 (시위 원인 판정용)
   const harm = harmUnits(f, unit, ctx); // 피해 지역
   const opp = f.nimby ? opposition(sim, unit) : 15; // 반대 강도 (유치 시설은 낮음)
   const threshold = sim.nation.local[unit]?.threshold ?? 60; // 반대 문턱값

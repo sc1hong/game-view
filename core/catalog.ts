@@ -13,6 +13,7 @@ export type Means = '구의회 발언' | '조례 발의' | '현장 방문' | '�
 
 // 필요한 타입 가져오기
 import type { ShockKind, ForeignKind } from './shocks';
+import type { NewsSpec } from './newsfill'; // 기사 칸 재료 (P-32)
 import { MORE_EVENTS } from './catalog-more';
 import { LOCAL_EVENTS } from './catalog-local';
 
@@ -56,6 +57,7 @@ export interface EventTemplate {
   subtype?: '농촌' | '어촌' | '섬' | '산촌'; // 농어촌 하위 유형 (맞으면 무게 × 1.5, 다르면 안 나옴)
   when?: When; // 상황 조건 (맞을 때만 등장)
   variants?: Record<string, string>; // 태그별 변형 제목 (내 지역 태그 중 먼저 맞는 것)
+  news?: NewsSpec; // 기사 칸 재료 (P-32: {금액} 범위 · {시설} 종류 · {인물} 소속 · 인용) — 제목 · 설명의 {동} {시설} {금액} {인원} {인물} {이웃구} 칸을 채움
 }
 
 // 상황 조건 (event-variety.md 3장 'when' 어휘)
@@ -72,7 +74,7 @@ export interface When {
 
 // 구의원 단계 사건 12개
 const BASE: EventTemplate[] = [
-  { id: 'E-01', kind: '📨', tags: ['수도권 과밀', '원도심'], title: '구청, {place}에 소각장 증설 검토 — "또 우리냐"', desc: '이미 시설이 있는 동이 다시 후보로 지목됐다. 주민들이 구의원 사무실로 몰려왔다.',
+  { id: 'E-01', kind: '📨', tags: ['수도권 과밀', '원도심'], title: '{동} 소각장 하루 300톤 증설 검토… "또 우리냐"', desc: '{구}가 기존 소각장이 있는 {동}을 증설 1순위 후보로 올렸다. 증설비 {금액} 중 일부는 시가 낸다. 주민 {인원}이 서명지를 들고 구의원 사무실을 찾았다.', news: { money: [300, 1500], speaker: '입주자대표회장', quote: "{인물}는 '20년을 참았는데 또 우리 동네냐'고 말했다." },
     responses: [
       { id: 'a', means: '현장 방문', label: '주민 편에 서서 반대', fx: { support: 5, fuel: -5 }, fits: ['green', 'welfare'], clashes: ['growth'], later: { text: '소각장 후보지가 옆 동으로 옮겨 가 그 동 주민들이 반발한다.', support: -3, after: 3 } },
       { id: 'b', means: '구청에 요구', label: '주민 편의시설 조건 협상', fx: { support: 1, funds: -300 }, fits: ['balance', 'dereg'] },
@@ -84,7 +86,7 @@ const BASE: EventTemplate[] = [
       { id: 'b', means: '조례 발의', label: '세입자 대책 조례 발의', fx: { support: 4, org: -2 }, fits: ['welfare', 'labor'], clashes: ['dereg'] },
       { id: 'c', means: '현장 방문', label: '중재 협의체 제안', fx: { support: 2, funds: -200 }, fits: ['balance'] },
     ], none: { support: -2, fuel: 10 } },
-  { id: 'E-03', kind: '📨', tags: ['신도시', '수도권 과밀'], title: '{place} 특수학교 설립 부지에 주민 반대 집회', desc: '장애 학생 특수학교 예정지를 두고 "집값이 떨어진다"는 반대 집회가 열렸다.',
+  { id: 'E-03', kind: '📨', tags: ['신도시', '수도권 과밀'], title: '{동} 특수학교 설명회, 찬반 고성 오가', desc: '특수학교 부지로 {동} 옛 초등학교 터가 거론되자 주민 설명회가 고성 속에 끝났다. 장애인 부모회는 "왕복 3시간 통학을 끝내 달라"고, 일부 주민은 집값을 이유로 반대한다.', news: { money: [150, 300], speaker: '장애인 부모회 대표', quote: "{인물}는 '우리 아이도 동네 학교에 다니고 싶다'고 말했다." },
     responses: [
       { id: 'a', means: '구의회 발언', label: '설립 찬성 공개 표명', fx: { support: -4, press: 4 }, fits: ['welfare'] },
       { id: 'b', means: '구청에 요구', label: '주민 편의시설 함께 짓기', fx: { support: 1, funds: -400 }, fits: ['balance', 'growth'] },

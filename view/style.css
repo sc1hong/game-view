@@ -562,7 +562,7 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 .modal.plan-modal { width: min(980px, 96vw); max-height: 94vh; } /* 가운데 창 */
 .plan-modal h3 { margin: 6px 0 8px; font-size: var(--t-m); } /* 칸 제목 */
 .plan-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; } /* 카드 줄 */
-.pcard.plan-card { --tilt: 0deg; margin: 0; transform: none; width: 178px; height: 214px; } .pcard.plan-card .ct { gap: 6px; white-space: nowrap; } /* 창 안 카드는 똑바로, 전부 보이게 */
+.pcard.plan-card { --tilt: 0deg; margin: 0; transform: none; width: 178px; height: auto; min-height: 214px; } .pcard.plan-card .ct { gap: 6px; white-space: nowrap; } /* 창 안 카드는 똑바로, 전부 보이게 */
 .pcard.plan-card:hover { transform: translateY(-3px); }
 .pcard.plan-card.on { outline: 3px solid var(--meok); transform: translateY(-3px); box-shadow: 0 10px 24px rgba(20,18,15,.3); } /* 고른 카드 */
 .pcard.plan-card:disabled { opacity: .45; cursor: not-allowed; } /* 자금 부족 */
@@ -678,3 +678,84 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 .plan-reroll { margin-left: 10px; padding: 3px 10px; border: 1px solid var(--meok); border-radius: 12px; background: #fff; cursor: pointer; font-size: var(--t-xs); vertical-align: middle; }
 .plan-modal .plan-foot { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); background: #FBF8F1; } /* 창 아래 고정 */
 .top-note { margin-left: 6px; color: var(--on-frame-2); } /* 위 띠 목표선 (지지율 목표 50%) */
+.plan-why { display: block; padding: 0 10px 8px; font-size: var(--t-xs); color: var(--meok2); } /* 못 고르는 이유 (자금 부족 · 최대 개수) */
+
+/* 교통 층 켜고 끄기 (평가 round 2 · sjlee 피드백 10) */
+.layer-toggles { display: flex; gap: 2px; margin-top: 6px; padding: 3px; border-radius: 8px; background: rgba(255,255,255,.95); border: 1px solid var(--line); }
+.layer-toggles .lt { flex: 1; padding: 4px 8px; border: 0; border-radius: 6px; background: none; cursor: pointer; font-size: var(--t-xs); color: var(--meok3); text-decoration: line-through; }
+.layer-toggles .lt.on { background: var(--meok); color: #fff; text-decoration: none; }
+
+/* 연말 필수 과제 표시 (P-32: 규칙 문장은 기사에서 빼서 UI로) */
+.req-chip { display: inline-block; font-size: var(--t-xs); color: var(--muted, #777); border: 1px solid currentColor; border-radius: 3px; padding: 0 5px; margin: 0 6px 4px 0; vertical-align: middle; }
+
+/* 검토 카드 (G-60 · V-58): 살펴보기 → [이걸로 결재] — 결정 패널 안 · 기사 화면 오른쪽 */
+.choice.reviewing { border-color: var(--meok); box-shadow: inset 3px 0 0 var(--meok); background: #FFFEFB; }
+.choice .seen-mark { font: 700 10px var(--font-body, inherit); font-style: normal; background: var(--hanji2); color: var(--meok2); border-radius: 3px; padding: 0 4px; align-self: flex-start; }
+.rv-hint { font-size: var(--t-xs); color: var(--meok2); margin: 6px 0 0; }
+.review-in { position: relative; margin-top: 8px; border: 1.5px solid var(--meok); border-radius: 8px; background: #FFFEFB; padding: 10px 12px 0; }
+.rv-why { font-size: var(--t-xs); color: var(--meok2); margin-bottom: 6px; }
+.rv-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rv-cols h5 { margin: 0 0 3px; font: 700 var(--t-s) var(--font-title, serif); }
+.rv-cols ul { margin: 0; padding-left: 15px; font-size: var(--t-xs); line-height: 1.5; color: var(--meok); }
+.rv-cols .bad ul { color: var(--meok2); }
+.rv-cols .good h5::before { content: '▲ '; } .rv-cols .bad h5::before { content: '▼ '; font-weight: 400; }
+.rv-risk { margin-top: 6px; font-size: var(--t-xs); color: var(--meok2); font-style: italic; }
+.rv-fx { margin-top: 8px; }
+.rv-aide { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; background: var(--hanji); border-radius: 4px 10px 10px 10px; padding: 6px 8px; font-size: var(--t-xs); line-height: 1.45; }
+.rv-aide p { margin: 0; } .rv-aide b { color: var(--meok2); }
+.rv-foot { display: flex; align-items: center; gap: 8px; padding: 8px 0 10px; margin-top: 8px; border-top: 1px solid var(--line); }
+.rv-foot span { font-size: var(--t-xs); color: var(--meok2); flex: 1; }
+.btn-sign { background: var(--meok); color: #fff; border: 0; border-radius: 8px; padding: 8px 16px; font-weight: 700; cursor: pointer; }
+.btn-sign:hover:not([disabled]) { background: #45433E; } .btn-sign[disabled] { opacity: .5; cursor: default; }
+.news .cols { grid-template-columns: 240px 1fr 320px; }
+.news-review { order: 3; position: relative; border: 1.5px solid var(--meok); border-radius: 8px; background: #FFFEFB; display: flex; flex-direction: column; overflow: hidden; min-height: 0; max-height: 62vh; }
+.news-review .rv-head { background: var(--meok); color: #EDE7DB; font-size: var(--t-xs); padding: 7px 12px; display: flex; gap: 8px; align-items: center; }
+.news-review .rv-head b { color: #fff; font-size: var(--t-s); }
+.news-review .rv-tabs { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px 0; }
+.news-review .rv-tabs button { position: relative; text-align: left; background: none; border: 1px solid #DCD6CA; border-radius: 6px; padding: 5px 8px; font-size: var(--t-xs); font-weight: 700; color: var(--meok2); cursor: pointer; }
+.news-review .rv-tabs button.on { border-color: var(--meok); color: var(--meok); background: var(--hanji); }
+.news-review .rv-tabs button em { position: absolute; top: 4px; right: 6px; font: 700 10px inherit; font-style: normal; background: var(--hanji2); border-radius: 3px; padding: 0 4px; display: none; }
+.news-review .rv-tabs button.seen em { display: block; }
+.news-review .rv-body { padding: 8px 12px; overflow: auto; }
+.news-review .rv-cols { grid-template-columns: 1fr; gap: 6px; }
+.news-review .rv-foot { padding: 8px 12px 10px; margin: 0; }
+.news-review .stamp { position: absolute; right: 16px; bottom: 50px; }
+.news-review.signed .rv-tabs button:not(.on) { opacity: .45; }
+@media (max-width: 1200px) { .news .cols { grid-template-columns: 1fr 300px; } .news .cols figure { display: none; } }
+.review-in .rv-cols { grid-template-columns: 1fr; gap: 6px; } /* 왼쪽 패널은 좁아서 1단 */
+
+/* ===== 왼쪽 '내 지역 한눈에' (V-61) + 결재 창 = 떠 있는 검토 카드 ===== */
+#glance { background: rgba(251,248,242,.97); border: 1px solid #CFC7B8; border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 0; }
+.gl-sec { padding: 10px 16px 12px; border-top: 1px solid var(--line); }
+.gl-sec:first-child { border-top: 0; }
+.gl-sec h4 { margin: 0 0 7px; display: flex; align-items: center; gap: 6px; font: 700 var(--t-s) var(--font-title); }
+.gl-sec h4 small { font: 400 var(--t-xs) var(--font-body); color: var(--meok2); }
+.gl-sec h4 .cnt { margin-left: auto; font: 700 var(--t-xs) var(--font-body); background: var(--meok); color: #fff; border-radius: 10px; padding: 1px 8px; }
+.gl-plan { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.gl-plan span { font-size: var(--t-xs); border: 1px solid #D6CFC2; border-radius: 10px; padding: 1px 8px; }
+.gl-row { display: flex; justify-content: space-between; font-size: var(--t-xs); color: var(--meok2); margin-bottom: 4px; }
+.gl-bar { height: 6px; border-radius: 3px; background: var(--hanji2); overflow: hidden; } .gl-bar i { display: block; height: 100%; background: var(--meok); }
+.gl-kpi { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 6px; padding: 3px 0; font-size: var(--t-xs); }
+.gl-kpi b { font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+.gl-kpi .rd { text-align: right; color: var(--meok2); } .gl-kpi .rd.up { color: var(--meok); font-weight: 700; }
+.gl-todos .todo { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; background: #FFFEFB; border: 1px solid #DCD6CA; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; cursor: pointer; }
+.gl-todos .todo:hover { border-color: var(--meok); }
+.gl-todos .todo .ti { width: 32px; height: 30px; flex: none; border-radius: 6px; background: var(--frame); color: var(--on-frame); display: grid; place-items: center; font: 700 11.5px var(--font-body); }
+.gl-todos .todo .tt { flex: 1; min-width: 0; } .gl-todos .todo .tt b { display: block; font-size: var(--t-xs); line-height: 1.35; } .gl-todos .todo .tt span { font-size: 11.5px; color: var(--meok2); }
+.gl-todos .todo .loc { width: 28px; height: 28px; flex: none; border: 1px solid #CFC7B8; border-radius: 50%; display: grid; place-items: center; color: var(--meok); }
+.gl-todos .todo .loc:hover { border-color: var(--meok); background: var(--hanji); }
+.gl-todos .todo.done { opacity: .55; } .gl-todos .todo.done .tt b { text-decoration: line-through; } .gl-todos .todo.done .ti { background: var(--hanji2); color: var(--meok2); }
+.gl-empty { font-size: var(--t-xs); margin: 0; }
+@media (min-width: 901px) {
+  #decision { position: fixed; left: calc(var(--rail-w) + var(--left-w) + 4px); top: calc(var(--top-h) + 12px); width: 400px; max-height: calc(100vh - var(--top-h) - 24px); overflow-y: auto; z-index: 30; transition: opacity .22s, transform .22s; }
+  #decision:not(.open) { opacity: 0; transform: translateX(-16px); pointer-events: none; }
+}
+@media (max-width: 900px) { #decision:not(.open) { display: none; } }
+
+/* ===== 지도만 보기 (V-59 · G-62 ①) + 내 성과 층 ===== */
+#maponly { position: absolute; left: 12px; top: 52px; z-index: 5; background: var(--frame); color: var(--on-frame); border: 1px solid #000; border-radius: 8px; padding: 5px 10px; font-size: var(--t-xs); box-shadow: var(--shadow); cursor: pointer; }
+#maponly kbd { font: 700 10px var(--font-body); border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 4px; opacity: .8; }
+#maponly.on { background: var(--on-frame); color: var(--meok); }
+body.map-only #app { grid-template-columns: var(--rail-w) 0 1fr; }
+body.map-only #left, body.map-only #decision, body.map-only #right, body.map-only #hand { display: none !important; }
+.mk-mine { width: 26px; height: 26px; display: grid; place-items: center; border: 3px solid var(--gold); border-radius: 50%; background: rgba(255,255,255,.92); color: var(--meok); font: 700 var(--t-xs) var(--font-body); box-shadow: 0 0 0 3px rgba(255,255,255,.7), 0 1px 4px rgba(0,0,0,.3); cursor: pointer; } /* 내 성과 = 금 고리 + 결정 횟수 */

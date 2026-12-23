@@ -13,7 +13,7 @@ import type { YearReport } from '../core/yearend';
 import { choroSvg, opinionColor } from './minimap';
 
 // 연말 결산 창 열기 (features = 내 지역 + 이웃 시군구 도형, home = 내 지역, onChronicle = 연대기 열기, onLocate = 지도 이동, onClose = 닫은 뒤)
-export function openYearReport(r: YearReport, features: Feature[], home: string[], onChronicle: () => void, onLocate: (unit: string) => void, onClose: () => void): void {
+export function openYearReport(r: YearReport, features: Feature[], home: string[], onChronicle: () => void, onLocate: (unit: string) => void, onClose: () => void, final = false): void { // final = 임기 마지막 결산 (버튼 "결과 보기 ▶")
   document.querySelector('.modal-back')?.remove(); // 열린 창 닫기
   const back = document.createElement('div'); // 어두운 배경
   back.className = 'modal-back'; // 꾸미기는 style.css
@@ -47,7 +47,7 @@ export function openYearReport(r: YearReport, features: Feature[], home: string[
         <section class="year-card year-aides">
           ${r.aides.map((a) => `<div class="tip"><span class="tip-face">${a.name.slice(0, 1)}</span><div><b>${a.name} · ${a.role}</b><p>${a.text}</p></div></div>`).join('')}
         </section>
-        <div class="year-foot"><button class="year-chr">연대기 보기</button><button class="year-go">${r.year + 1}년차 시작 ▶</button></div>
+        <div class="year-foot"><button class="year-chr">연대기 보기</button><button class="year-go">${final ? '결과 보기 ▶' : `${r.year + 1}년차 시작 ▶`}</button></div>
       </div>
     </div>`; // 성적표 · 지도 비교 · 측근 한마디 · 버튼
   document.body.appendChild(back); // 화면에 붙이기

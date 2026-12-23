@@ -107,6 +107,7 @@ export const ORIGINS: Origin[] = [
 
 // ID로 찾기
 export const findStance = (id: string) => STANCES.find((s) => s.id === id);
+import { fillJosa } from './josa'; // 받침에 맞는 조사 (평가 round 2)
 
 // 기조 대응 문장 틀 (평가 round 1 · C4, event-variety.md 2장): 기조 10 × 사건 종류 5 = 50문장, {대상} = 사건의 대상 명사
 //   같은 기조라도 안건마다 다른 문구가 됨. 👤 인물 사건에는 기조 대응이 없음
@@ -128,7 +129,7 @@ export const STANCE_AXES: Record<string, number[]> = { growth: [3, 6], green: [3
 // 문장 틀 → 실제 문구 (variant = 같은 문구가 임기 중 2번을 넘었을 때 쓰는 변형: 앞뒤를 바꿔 "핵심 (대상)")
 export function respondText(stanceId: string, kind: RespondKind, object: string, variant = false): string {
   const tpl = RESPOND_BY[stanceId]?.[kind] ?? '{대상}: 기조대로 대응'; // 문장 틀
-  if (!variant) return tpl.replace('{대상}', object); // 기본 문구
+  if (!variant) return fillJosa(tpl, '대상', object); // 기본 문구 (받침에 맞는 조사)
   const core = tpl.replace(/^\{대상\}(을|를|에|:|,)?\s*/, ''); // 대상 뒤 핵심
   return `${core} (${object})`; // 변형 문구
 }

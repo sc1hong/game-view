@@ -52,6 +52,7 @@ export interface MapView {
   setDongs(fc: FeatureCollection<Geometry, { id: string }>): void; // 읍면동 경계 (5단계)
   setTransit(lines: FeatureCollection, stations: FeatureCollection): void; // 철도 노선 · 역 (기본 노선도 + 내 판의 변경분)
   setBusStops(fc: FeatureCollection): void; // 버스정류장 점 (크게 확대했을 때만 보임)
+  setTransitLayer(group: 'rail' | 'metro' | 'bus', on: boolean): void; // 교통 층 켜고 끄기 (기차 · 지하철 · 버스, 평가 round 2)
   setDongLabels(labels: MapLabel[]): void; // 읍면동 이름표 (선택 · 내 지역 안만)
   setPicking(on: boolean): void; // 위치 고르기 모드 (시설 배치 시 커서 바뀜)
   onZoom(handler: (zoom: number) => void): void; // 확대 단계가 바뀔 때 실행할 함수 등록
@@ -63,11 +64,11 @@ export interface MapView {
 }
 
 // 지도 모드 색 종류: 여론(빨강~초록) / 열기(옅은 노랑~진한 주홍) / 범주(있음 · 없음)
-export type Ramp = 'opinion' | 'heat' | 'category' | 'transit';
+export type Ramp = 'opinion' | 'heat' | 'category' | 'transit' | 'youth' | 'density';
 
 // 지도 위 표시 하나 (사업 = 쪽빛 원, 현수막 = 시위 · 민원)
 export interface MapMarker {
-  kind: 'project' | 'banner' | 'event' | 'pv-up' | 'pv-down' | 'fac-pin' | 'fac-build' | 'fac-done' | 'trace' | 'trace-ripple'; // 종류 (event = 사건 '!' · 누르면 기사 / pv = 미리보기 ▲▼ / fac = 시설: 고른 자리 · 공사 중 · 완공)
+  kind: 'project' | 'banner' | 'event' | 'pv-up' | 'pv-down' | 'fac-pin' | 'fac-build' | 'fac-done' | 'trace' | 'trace-ripple' | 'mine'; // mine = 내 성과 (지도만 보기: 내 결정이 바꾼 곳, 금 고리 + 횟수) // 종류 (event = 사건 '!' · 누르면 기사 / pv = 미리보기 ▲▼ / fac = 시설: 고른 자리 · 공사 중 · 완공)
   sub?: string; // 작은 글 (공사 중 시설의 남은 턴 등)
   delay?: number; // 나타나는 연출을 몇 밀리초 늦출지 (민원 물결이 이웃으로 번질 때)
   lngLat: [number, number]; // 위치
@@ -81,6 +82,8 @@ const RAMP_COLORS: Record<Ramp, unknown> = {
   opinion: stepExpression(STEPS.opinion, 50), // 중립 먹 단색 5단계 (C안 · G-56 ④: 진할수록 지지 높음)
   heat: stepExpression(STEPS.heat, 0), // 사건 영향: 먹 단색 5단계 (주홍은 도장 · 민원 · 현수막에만)
   transit: stepExpression(STEPS.transit, 0), // 교통: 버스정류장 밀도 5단계
+  youth: stepExpression(STEPS.youth, 1), // 인구 구조: 청년 ÷ 고령 5단계 (중립 먹 단색 — 기본 화면엔 안 칠함)
+  density: stepExpression(STEPS.density, 0), // 인구 밀도 5단계
   category: ['interpolate', ['linear'], ['coalesce', ['feature-state', 'v'], 0], 0, '#F7F5F0', 1, '#2F4A6D'], // 0 = 없음, 1 = 있음 (쪽빛)
 };
 
@@ -341,6 +344,8 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
     });
   });
 
+  new ResizeObserver(() => map.resize()).observe(container); // 지도 상자 크기가 바뀌면 다시 그림 (화면 크기 변경 · 서랍 열고 닫기)
+
   return {
     ready, // 준비 신호
 
@@ -434,6 +439,11 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
     setTransit(lines, stations) {
       (map.getSource('transit-lines') as GeoJSONSource).setData(lines); // 노선
       (map.getSource('transit-stations') as GeoJSONSource).setData(stations); // 역
+    },
+
+    setTransitLayer(group, on) {
+      const ids = { rail: ['transit-rail', 'transit-rail-dash', 'transit-stations-rail'], metro: ['transit-metro', 'transit-build', 'transit-stations-metro'], bus: ['bus-stops'] }[group]; // 층 묶음
+      ids.forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }); // 보이기 · 숨기기
     },
 
     setBusStops(fc) {

@@ -65,7 +65,7 @@ export function buildPaper(sim: Sim, ctx: SimContext): PaperPage[] {
   for (const d of sim.decisions) {
     const t = CATALOG.find((x) => x.id === d.catalogId); // 사건 틀
     const chosen = d.locked ? d.options.find((o) => o.id === d.locked)?.label : undefined; // 고른 대응
-    const base: PaperItem = { headline: d.title, desc: d.desc.replace(/^\[[^\]]*\]\s*/, ''), unit: d.unit, decisionId: d.id, pending: !d.locked, done: chosen }; // 공통 (설명 앞 [배지]는 떼고 배지로)
+    const base: PaperItem = { headline: d.title, desc: d.desc.replace(/^📍[^·]*·\s*/, '').replace(/^\[[^\]]*\]\s*/, '') + (d.quote ? ` ${d.quote}` : ''), unit: d.unit, decisionId: d.id, pending: !d.locked, done: chosen }; // 공통 (설명 앞 [배지]는 떼고 배지로)
     if (t?.shock) { // 전국 충격 → 2면
       const w = shockWeight(t.shock, homeTags); // 우리 지역 가중치
       pages[2].push({ ...base, badge: `우리 지역 영향: ${w <= -2 ? '큼' : w < 0 ? '작음' : w > 0 ? '오히려 기회' : '거의 없음'}`, badgeTone: w <= -2 ? 'hot' : 'muted' });

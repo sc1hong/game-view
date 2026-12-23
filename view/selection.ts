@@ -20,6 +20,7 @@ export interface SelectionInfo {
   dongCount: number; // 소속 읍면동 개수
   picking: string | null; // 위치를 고르는 중인 시설 이름 (없으면 null)
   transit: { metro: number; rail: number; lines: string[]; bus: number; density: number | null }; // 교통: 도시철도역 · 기차역 수 · 노선 · 버스정류장 수 · 밀도
+  pop: { total: number; ratio: number | null; stage: string }; // 인구: 총인구 · 청년 ÷ 고령 · 5단계 이름
 }
 
 // 버튼을 눌렀을 때 실행할 함수들
@@ -42,6 +43,7 @@ export function renderSelection(container: HTMLElement, s: SelectionInfo | null,
     <b class="serif">${s.fullName}${s.dongName ? ` · ${s.dongName}` : ''}</b>
     <div class="sel-tags">${tags}</div>
     <small>여론조사 지지 <b>${Math.round(s.poll)}%</b> · 진짜 민심 <b>${s.truth === null ? '?' : `${Math.round(s.truth)}%`}</b> · 읍면동 ${s.dongCount}개</small>
+    <small class="sel-transit">👥 인구 <b>${s.pop.total.toLocaleString()}</b>명 · 청년 ÷ 고령 ${s.pop.ratio ?? '—'} (${s.pop.stage})</small>
     <small class="sel-transit">🚇 역 <b>${s.transit.metro}</b>${s.transit.rail ? ` · 🚉 기차역 <b>${s.transit.rail}</b>` : ''}${s.transit.lines.length ? ` (${s.transit.lines.slice(0, 4).join(' · ')}${s.transit.lines.length > 4 ? ' …' : ''})` : ''} · 🚏 버스정류장 ${s.transit.bus ? `<b>${s.transit.bus.toLocaleString()}</b>곳 (${s.transit.density}곳/km²)` : '정보 없음'}</small>
     <div class="sel-actions">
       ${s.picking ? `<button class="place">📍 여기에 ${s.picking} 설치</button>` : ''}

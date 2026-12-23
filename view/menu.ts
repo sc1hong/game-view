@@ -31,7 +31,7 @@ export const MENU_ITEMS: MenuItem[] = [
 export const MAP_MODES: MenuItem[] = [
   { id: 'base', icon: ICON.base, name: '기본', label: '기본 지도 — 내 지역 금 테두리 · 사건 표시 · 지도 흔적' }, // 기본 지도
   { id: 'poll', icon: ICON.poll, name: '여론', label: '여론 — 시군구 지지율 5단계 (조사한 곳은 진짜 민심 탭)' }, // 여론 (+ 조사한 민심 탭)
-  { id: 'pop', icon: ICON.pop, name: '인구', label: '인구 — 구조 · 이동 · 낮밤 (인구 데이터를 넣은 뒤 열림)' }, // 인구 (준비 중)
+  { id: 'pop', icon: ICON.pop, name: '인구', label: '인구 — 구조(청년 ÷ 고령 5단계) · 밀도 (행안부 주민등록 인구)' }, // 인구 (구조 · 밀도 탭)
   { id: 'transit', icon: ICON.transit, name: '교통', label: '교통 — 버스정류장 밀도 5단계 · 철도 노선 · 역' }, // 교통
   { id: 'industry', icon: ICON.industry, name: '산업', label: '산업 — 산업 · 항만 도시 (무역 충격이 크게 맞는 곳)' }, // 산업
   { id: 'land', icon: ICON.land, name: '땅', label: '땅 — 녹지 ↔ 개발지 (토지 데이터를 넣은 뒤 열림)' }, // 땅 (준비 중)
@@ -54,19 +54,22 @@ export function renderMenu(container: HTMLElement, items: MenuItem[], active: st
 
 // 지도 모드 범례 (C안: 모드 버튼 아래, 여론 · 사건 영향 = 중립 먹 단색 5단계 + 칸마다 범위 숫자, 내 선거구 = 금 테두리)
 const LEGENDS: Record<string, string> = {
-  poll: '여론 지지', true: '진짜 민심 (조사한 곳만)', events: '최근 사건 영향', industry: '산업 · 항만 도시', transit: '버스정류장 밀도 (곳/km²) · 옅음 = 정보 없음', // 모드별 범례 이름
+  poll: '여론 지지', true: '진짜 민심 (조사한 곳만)', events: '최근 사건 영향', industry: '산업 · 항만 도시', pop: '인구 구조: 청년(20 ~ 39) ÷ 고령(65+) — 고위험 · 위험 · 주의 · 보통 · 활력', density: '인구 밀도 (명/km²)', transit: '버스정류장 밀도 (곳/km²) · 옅음 = 정보 없음', // 모드별 범례 이름
 };
 
 // 지도 모드 버튼 줄 그리기 (지도 위 오른쪽 구석 세로 배치, 좁은 화면에서는 아이콘만 · style.css)
 // visible = 보이는 모드 ID (단계적 공개), pollTab = 여론 모드 안 '조사한 민심' 탭을 보일지
-export function renderMapModes(container: HTMLElement, active: string, onClick: (id: string) => void, visible: string[] = MAP_MODES.map((x) => x.id), pollTab = true): void {
+// layers = 교통 층 켜짐 상태 (기차 · 지하철 · 버스), onLayer = 토글을 눌렀을 때
+export function renderMapModes(container: HTMLElement, active: string, onClick: (id: string) => void, visible: string[] = MAP_MODES.map((x) => x.id), pollTab = true, layers?: Record<'rail' | 'metro' | 'bus', boolean>, onLayer?: (g: 'rail' | 'metro' | 'bus') => void): void {
   const legend = LEGENDS[active]
-    ? `<div class="legend"><span>${LEGENDS[active]}</span>${active === 'industry' ? `<span class="ramp">${['#F7F5F0', '#2F4A6D'].map((c, i) => `<i style="background:${c}" title="${i ? '있음' : '없음'}"></i>`).join('')}</span>` : `<span class="ramp five">${INK5.map((c, i) => `<i style="background:${c}">${i ? `<b>${(active === 'events' ? STEPS.heat : active === 'transit' ? STEPS.transit : STEPS.opinion)[i - 1]}</b>` : ''}</i>`).join('')}</span>`}<span class="mine-key"><i></i>내 지역</span></div>`
+    ? `<div class="legend"><span>${LEGENDS[active]}</span>${active === 'industry' ? `<span class="ramp">${['#F7F5F0', '#2F4A6D'].map((c, i) => `<i style="background:${c}" title="${i ? '있음' : '없음'}"></i>`).join('')}</span>` : `<span class="ramp five">${INK5.map((c, i) => `<i style="background:${c}">${i ? `<b>${(active === 'events' ? STEPS.heat : active === 'transit' ? STEPS.transit : active === 'pop' ? STEPS.youth : active === 'density' ? STEPS.density : STEPS.opinion)[i - 1]}</b>` : ''}</i>`).join('')}</span>`}<span class="mine-key"><i></i>내 지역</span></div>`
     : ''; // 기본 모드에서는 범례 없음
-  const tabs = (active === 'poll' || active === 'true') && pollTab ? `<div class="poll-tabs"><button class="pt ${active === 'poll' ? 'on' : ''}" data-id="poll">보이는 여론</button><button class="pt ${active === 'true' ? 'on' : ''}" data-id="true">조사한 민심</button></div>` : ''; // 여론 모드 안 탭
+  const tabs = (active === 'poll' || active === 'true') && pollTab ? `<div class="poll-tabs"><button class="pt ${active === 'poll' ? 'on' : ''}" data-id="poll">보이는 여론</button><button class="pt ${active === 'true' ? 'on' : ''}" data-id="true">조사한 민심</button></div>`
+    : active === 'pop' || active === 'density' ? `<div class="poll-tabs"><button class="pt ${active === 'pop' ? 'on' : ''}" data-id="pop">구조</button><button class="pt ${active === 'density' ? 'on' : ''}" data-id="density">밀도</button></div>` : ''; // 여론 · 인구 모드 안 탭
   container.innerHTML = `<div class="modes">${MAP_MODES.filter((x) => visible.includes(x.id))
-    .map((x) => `<button class="mode-btn${x.id === active || (x.id === 'poll' && active === 'true') ? ' active' : ''}" data-id="${x.id}" title="${x.label}"><span class="mi">${x.icon}</span><span class="ml">${x.name}</span></button>`) // 아이콘 + 이름 버튼
-    .join('')}</div>${tabs}${legend}`; // 버튼 묶음 + 여론 탭 + 범례
+    .map((x) => `<button class="mode-btn${x.id === active || (x.id === 'poll' && active === 'true') || (x.id === 'pop' && active === 'density') ? ' active' : ''}" data-id="${x.id}" title="${x.label}"><span class="mi">${x.icon}</span><span class="ml">${x.name}</span></button>`) // 아이콘 + 이름 버튼
+    .join('')}</div>${tabs}${layers ? `<div class="layer-toggles" role="group" aria-label="교통 층">${(['rail', 'metro', 'bus'] as const).map((g) => `<button class="lt ${layers[g] ? 'on' : ''}" data-layer="${g}" aria-pressed="${layers[g]}" title="${{ rail: '기차 노선 · 역 보이기 / 숨기기', metro: '지하철 · 도시철도 노선 · 역 보이기 / 숨기기', bus: '버스정류장 보이기 / 숨기기 (크게 확대하면 보임)' }[g]}">${{ rail: '기차', metro: '지하철', bus: '버스' }[g]}</button>`).join('')}</div>` : ''}${legend}`; // 버튼 묶음 + 여론 탭 + 교통 층 토글 + 범례
+  container.querySelectorAll<HTMLButtonElement>('.layer-toggles .lt').forEach((b) => b.addEventListener('click', () => onLayer?.(b.dataset.layer as 'rail' | 'metro' | 'bus'))); // 교통 층 토글
   container.querySelectorAll<HTMLButtonElement>('.mode-btn, .poll-tabs .pt').forEach((btn) => {
     btn.addEventListener('click', () => onClick(btn.dataset.id!)); // 누르면 모드 ID 전달 (여론 탭 포함)
   });

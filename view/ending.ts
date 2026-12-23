@@ -34,11 +34,11 @@ export interface EndingActions {
 export function openEnding(d: EndingData, act: EndingActions): void {
   document.querySelector('.modal-back')?.remove(); // 열린 창 닫기
   const e = d.ending; // 엔딩
-  const win = e.kind === 'reelect' || e.kind === 'mayor' || e.kind === 'assembly'; // 당선 쪽
+  const win = e.kind === 'reelect' || e.kind === 'council' || e.kind === 'assembly'; // 당선 쪽
   const back = document.createElement('div'); // 어두운 배경 (바깥을 눌러도 안 닫힘 — 버튼으로만)
   back.className = 'modal-back ending-back'; // 꾸미기는 style.css
   const frames = d.history.map((h) => choroSvg(d.features, (u) => opinionColor(h.poll[u] ?? 50), [], d.home, 420, 240)); // 해마다 지도
-  const all: EndingKind[] = ['reelect', 'mayor', 'assembly', 'lose', 'drop', 'outcast', 'recall']; // 엔딩 도감 순서
+  const all: EndingKind[] = ['reelect', 'council', 'assembly', 'lose', 'drop', 'outcast', 'recall']; // 엔딩 도감 순서
   back.innerHTML = `
     <div class="modal ending-modal ${win ? 'win' : 'fail'}">
       <div class="modal-head serif">엔딩 · ${e.title}</div>

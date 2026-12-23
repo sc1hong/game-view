@@ -39,6 +39,7 @@ export interface Decision {
   unit?: string; // 관련 시군구 코드
   options: DecisionOption[]; // 선택지 2~5개
   tips: { who: string; text: string }[]; // 측근 팁 (엇갈리는 의견)
+  quote?: string; // 기사 인용 한 문장 (가상 인물, P-32 — 신문 · 기사 보기에만)
   origin: string; // 이 안건을 만든 연대기 기록 ID (되짚기 연결)
   data?: Record<string, string>; // 추가 정보 (시설 ID, 사업 ID 등)
   icon?: string; // 사건 종류 기호 (📰 신문 · 🌐 외신 · ⚠ 사건 · 📨 민원 · 🏛 AI 안건 · 👤 인물)
@@ -96,6 +97,10 @@ export interface Sim {
   lastAxes?: number[]; // 직전 턴에 뜬 사건들의 축 (같은 축 연속 × 0.4)
   phraseCount?: Record<string, number>; // 기조 대응 문구 → 나온 횟수 (2번을 넘으면 변형 문장)
   career?: Career; // 출마 · 공천 · 선거 · 중도 실패 · 엔딩 (core/career.ts)
+  causeAxes?: Record<string, number[]>; // 연대기 기록 → 딜레마 축 (시위 원인 묶음 판정, core/protests.ts)
+  causeObjects?: Record<string, string>; // 연대기 기록 → 원인 대상 (예: 소각장 증설)
+  protestSeen?: Record<string, number>; // 시위 원인 묶음 → 마지막으로 결재에 올린 턴 (8턴 쿨다운)
+  extraNews?: NewsItem[]; // 다음 신문에 실을 기사 (먼 지역 시위 묶음 → 3면)
   mapHistory?: { label: string; poll: Record<string, number> }[]; // 해마다 찍은 여론 지도 (엔딩 4년 지도)
   track: HomeTrack; // 내 지역 기록 (V-46 지역 현황: 6턴 꺾은선 · 내 기여분)
   seed: number; // 이 판의 시드 (G-54: 같은 시드 + 같은 선택 = 같은 판)
@@ -151,6 +156,9 @@ export interface SimContext {
   tagsOf(unit: string): string[]; // 시군구 → 지역 유형 태그
   stationsIn(unit: string): { metro: number; rail: number }; // 시군구 안 실제 역 수 (도시 · 광역철도 / 기차역, engine/transit.ts)
   subtypeOf(unit: string): string | null; // 농어촌 하위 유형 (섬 · 어촌 · 산촌 · 농촌, engine/tags.ts)
+  dongsOf(unit: string): { id: string; name: string }[]; // 시군구 → 읍면동 (이슈 지점을 동 단위로, engine/hierarchy.ts)
+  dongPop?(dong: string): number; // 읍면동 인구 (기사 {인원} 칸, engine/pop.ts — 없으면 임시값)
+  localFacts?(unit: string): string[]; // 지역 현황 숫자 문장 (검토 카드 근거, G-60 — 예: "우리 구 인구 48.2만 명")
   busDensity(unit: string): number | null; // 버스정류장 밀도 (곳/km², 데이터가 없으면 null)
   neighborsOf(owned: string[]): string[]; // 영토(시도) → 붙어 있는 독립 시도
 }

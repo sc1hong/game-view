@@ -7,6 +7,8 @@
 
 // 필요한 타입 · 도구 가져오기
 import { closeBack } from './anim'; // 창 닫기 연출 (평가 round 1)
+import type { Review } from '../core/review'; // 검토 카드 내용 (G-60)
+import { reviewBody, markSeen, wasSeen } from './review'; // 검토 카드 그리기 (V-58)
 import type { ChronicleEntry } from '../core/chronicle';
 import { traceBack } from '../core/chronicle';
 import type { NewsItem, Decision } from '../core/sim-types';
@@ -59,15 +61,13 @@ export interface ArticleData {
   spread: number; // 예상 오차 폭
   briefs: NewsItem[]; // 하단 단신 (다음 사건 전조)
   mapSvg: string; // 작은 지도 (사건 시군구를 먹칠한 실제 경계 SVG)
+  review?: (optId: string) => Review; // 검토 카드 내용 (G-60 · V-58, 본문 오른쪽 320px)
 }
 export function openArticle(a: ArticleData, onChoose: (optionId: string) => void, onLocate: (unit: string) => void): void {
   const d = a.decision; // 사건
-  const choices = d.options.map((o, i) => `
-    <button class="choice${d.locked === o.id ? ' picked' : ''}" data-opt="${o.id}" ${d.locked ? 'disabled' : ''}>
-      <span class="no">${o.id === 'none' ? '–' : i + 1}</span>
-      <span class="txt"><b>${o.label}</b>${o.means && o.means !== '—' ? `<span class="means">${o.means}</span>` : ''}<span class="fx">${fxChips(o.fx, a.spread) || `<span class="c">${o.hint}</span>`}</span></span>
-      ${d.locked === o.id ? '<span class="stamp">결정</span>' : ''}
-    </button>`).join(''); // 대응 선택지 (결정 패널과 같은 모양)
+  let cur = d.locked ?? d.options[0].id; // 검토 카드에서 보는 선택지 (결재했으면 고른 것)
+  const tabsHtml = () => d.options.map((o, i) => `<button class="${o.id === cur ? 'on' : ''} ${wasSeen(d.id, o.id) && o.id !== cur ? 'seen' : ''}" data-opt="${o.id}" ${d.locked && d.locked !== o.id ? 'disabled' : ''} title="${o.label}">${o.id === 'none' ? '–' : i + 1} ${o.label}<em>봄</em></button>`).join(''); // 선택지 탭
+  const revHtml = () => { const o = d.options.find((x) => x.id === cur)!; return a.review ? reviewBody(a.review(cur), fxChips(o.fx, a.spread)) : `<div class="fx">${fxChips(o.fx, a.spread)}</div>`; }; // 검토 본문
   const quotes = d.tips.map((t) => `<p>“${t.text}” ${t.who.split(' · ')[0]} 측근은 이렇게 말했다.</p>`).join(''); // 측근 발언을 기사 인용처럼
   const briefs = a.briefs.slice(0, 3).map((b) => `<div class="${b.unit ? 'locatable' : ''}" ${b.unit ? `data-unit="${b.unit}"` : ''}><b>단신</b>${b.headline}</div>`).join('') || '<div><b>단신</b>특이사항 없음</div>'; // 단신 = 전조
   const body = openModal('', `
@@ -75,22 +75,31 @@ export function openArticle(a: ArticleData, onChoose: (optionId: string) => void
       <header class="mast"><h1>가람일보</h1><div class="line"><span>${a.dateText}</span><span>지역 종합 · 가상 신문</span><span>${d.icon ?? ''} ${a.place}</span></div></header>
       <div class="kicker">${a.place} · ${d.severity && d.severity > 1 ? '커진 사건' : '오늘의 현안'}</div>
       <h2>${d.title}</h2>
-      <div class="sub">${d.desc}</div>
+      <div class="sub">${d.required ? '<span class="req-chip">연말 필수 과제</span> ' : ''}${d.desc.replace(/^📍[^·]*·\s*/, '')}</div>
       <div class="cols">
         <figure>${SCENE_BIG}<figcaption>보도 그림 (판화풍 그림 자리)</figcaption></figure>
-        <div class="text"><p>${a.place}에서 ${d.desc}</p>${a.mapSvg ? `<div class="minimap">${a.mapSvg}<div>■ ${a.place.split(" ").pop()} · ${d.title.slice(0, 20)}</div></div>` : ""}${quotes}<p>구의회 안팎에서는 이번 일이 다음 선거까지 이어질 것이라는 말이 나온다. 결정은 이제 구의원의 몫이다.</p></div>
+        <aside class="news-review${d.locked ? ' signed' : ''}"><div class="rv-head"><b>대응 검토</b><span>${d.locked ? '결재함' : '결재 전엔 잠기지 않음'}</span></div><div class="rv-tabs">${tabsHtml()}</div><div class="rv-body">${revHtml()}</div><div class="rv-foot"><span></span><button class="btn-sign" ${d.locked ? 'disabled' : ''}>${d.locked ? '결재함' : '이걸로 결재'}</button></div>${d.locked ? '<span class="stamp">결정</span>' : ''}</aside>
+        <div class="text"><p>${d.desc.replace(/^📍[^·]*·\s*/, '').replace(/^\[[^\]]*\]\s*/, '')}</p>${d.quote ? `<p>${d.quote}</p>` : ''}${a.mapSvg ? `<div class="minimap">${a.mapSvg}<div>■ ${a.place.split(" ").pop()} · ${d.title.slice(0, 20)}</div></div>` : ""}${quotes}</div>
       </div>
-      <div class="respond${d.locked ? ' done' : ''}"><div class="lab">구의원의<br>대응</div><div class="choices">${choices}</div></div>
       <div class="briefs">${briefs}</div>
     </article>`); // 제호 · 날짜 · 제목 · 그림 · 본문 2단 · 대응 · 단신
   body.closest('.modal')!.classList.add('news-modal'); // 신문용 창 모양 (style.css)
-  body.querySelectorAll<HTMLButtonElement>('.choice:not([disabled])').forEach((btn) => btn.addEventListener('click', () => {
-    btn.classList.add('picked'); // 고른 선택지 표시
-    btn.insertAdjacentHTML('beforeend', '<span class="stamp">결정</span>'); // 인주 도장 찍기
-    body.querySelector('.respond')!.classList.add('done'); // 나머지 흐리게 (잠김)
-    onChoose(btn.dataset.opt!); // 고르기 (결재 안건과 같은 처리, 잠김)
-    setTimeout(() => closeBack(document.querySelector('.modal-back')), 1200); // 도장을 잠깐 보여 준 뒤 닫기
+  const nr = body.querySelector<HTMLElement>('.news-review')!; // 검토 카드
+  if (!d.locked) markSeen(d.id, cur); // 처음 탭도 본 것으로
+  const bindTabs = () => nr.querySelectorAll<HTMLButtonElement>('.rv-tabs button:not([disabled])').forEach((t) => t.addEventListener('click', () => {
+    if (d.locked) return; // 결재했으면 못 바꿈
+    cur = t.dataset.opt!; markSeen(d.id, cur); // 살펴보기 (잠기지 않음)
+    nr.querySelector('.rv-tabs')!.innerHTML = tabsHtml(); nr.querySelector('.rv-body')!.innerHTML = revHtml(); bindTabs(); // 탭 · 본문 다시 그리기
   }));
+  bindTabs(); // 탭 연결
+  nr.querySelector<HTMLButtonElement>('.btn-sign:not([disabled])')?.addEventListener('click', (e) => {
+    (e.currentTarget as HTMLButtonElement).disabled = true; // 두 번 못 누르게
+    nr.classList.add('signed'); // 나머지 탭 흐리게 (잠김)
+    nr.insertAdjacentHTML('beforeend', '<span class="stamp">결정</span>'); // 인주 도장 찍기
+    onChoose(cur); // 결재 (결정 패널과 같은 처리, 잠김)
+    setTimeout(() => closeBack(document.querySelector('.modal-back')), 1200); // 도장을 잠깐 보여 준 뒤 닫기
+  });
+
   body.querySelectorAll<HTMLElement>('.briefs [data-unit]').forEach((b) => b.addEventListener('click', () => { closeBack(document.querySelector('.modal-back')); onLocate(b.dataset.unit!); })); // 단신 → 그 지역으로
 }
 

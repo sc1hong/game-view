@@ -11,6 +11,8 @@
 
 // 화면 스타일
 import './style.css';
+import { goalOf } from '../core/yearend'; // 연말 목표선 (G-63: 해마다 올라감)
+import { reviewOf } from '../core/review'; // 검토 카드 문장 (G-60)
 // core: 시뮬레이션 진행
 import { createSim, endTurn, resolveDecision, siteFacility, surveyUnit, mySupport, recordTrack, nextRandom } from '../core/sim';
 import { needsPlan, decidePlan, relationOf, stanceOfAgenda, PLAN_SCALE, bigGoal, planLimits, rerollPlanCards, planAgendas } from '../core/yearplan'; // 올해의 과제 (매년 1분기)
@@ -31,7 +33,8 @@ import { loadDongs, type DongLayer } from '../engine/dongs';
 import { createMapView, type Basemap, type Ramp, type MapMarker } from './map';
 import { renderTopbar } from './topbar';
 import { renderMenu, renderMapModes, MENU_ITEMS, MAP_MODES } from './menu';
-import { renderCharacter, renderDecision, resetDecisionView, focusPendingDecision } from './leftpanel';
+import { renderCharacter, renderDecision, resetDecisionView, focusPendingDecision, openDecisionAt } from './leftpanel';
+import { renderGlance } from './glance'; // 왼쪽 '내 지역 한눈에' (V-61)
 import { chooseSetup } from './start';
 import { renderProgressPanel, focusSection } from './progresspanel';
 import { renderSelection, type SelectionInfo } from './selection';
@@ -48,6 +51,7 @@ import { runBriefing } from './briefing'; // 아침 브리핑 화면 (V-48)
 import { traceOf } from '../core/traces'; // 지도 흔적 (G-56 ③)
 import { stationsIn, busDensity, busStopsIn, linesIn, nearestLines, transitLinesGeo, transitStationsGeo, exportTransit, loadBusStops, TRANSIT_ATTRIBUTION } from '../engine/transit'; // 교통 (실제 노선 · 역 · 버스정류장)
 import { metroCount, gainWord } from '../core/transit'; // 지하철역 효과 규칙
+import { youthRatio, popDensity, popOf, dongPopOf, ratioStage, POP_ATTRIBUTION } from '../engine/pop'; // 인구 (행안부 주민등록)
 import { openLinePick } from './linepick'; // 지하철 노선 고르기 창
 import { openEnding } from './ending'; // 엔딩 화면 (G-59)
 import type { EndingKind } from '../core/career';
@@ -72,7 +76,7 @@ async function start() {
   const world = createWorld(); // 한국 시도 · 시군구 데이터 준비 (engine)
   const context = createContext(); // 주변국 · 북한 배경 데이터 준비 (engine)
   const mapEl = $('map'); // 지도 상자
-  const mapView = createMapView(mapEl, { center: world.center, zoom: 5.5, transitAttribution: TRANSIT_ATTRIBUTION }); // 지도 화면 준비 (view, 교통 데이터 출처 포함)
+  const mapView = createMapView(mapEl, { center: world.center, zoom: 5.5, transitAttribution: `${TRANSIT_ATTRIBUTION} · ${POP_ATTRIBUTION}` }); // 지도 화면 준비 (view, 교통 데이터 출처 포함)
 
   // engine → core 연결: core는 지도를 모르므로 이 함수들로만 공간 정보를 물어본다
   const ctx: SimContext = {
@@ -86,9 +90,14 @@ async function start() {
     tagsOf: (u) => world.unit(u)?.tags ?? [], // 지역 유형 태그
     stationsIn, // 시군구 안 실제 역 수
     subtypeOf: (u) => world.unit(u)?.subtype ?? null, // 농어촌 하위 유형
+    dongsOf: (u) => world.hierarchy.dongsOf(u).map((id) => ({ id, name: world.hierarchy.dongName(id) })), // 읍면동 (이슈 지점)
+    dongPop: (id) => dongPopOf(id)[0], // 읍면동 인구 (기사 {인원} 칸)
+    localFacts: (u) => { const [t, y, o] = popOf(u); const r = youthRatio(u); const bus = busStopsIn(u); return [...(t ? [`우리 구 인구 ${(t / 10000).toFixed(1)}만 명`, `청년 ${Math.round((y / t) * 100)}% · 고령 ${Math.round((o / t) * 100)}% (${ratioStage(r)})`] : []), ...(bus ? [`버스정류장 ${bus.toLocaleString()}곳`] : [])]; }, // 지역 현황 숫자 (검토 카드 근거, G-60)
     busDensity, // 버스정류장 밀도
     neighborsOf: (owned) => world.neighborsOf(owned), // 독립한 이웃 시도
   };
+  if (import.meta.env.DEV) (window as unknown as { __ctx: SimContext }).__ctx = ctx; // 개발 모드에서만: 봇 검증용 (G-63 ⑥, 빌드에는 안 들어감)
+
 
   // ── 상태 ──
   // 시작 화면 (G-42): 지역 · 출신 · 기조 고르기 (그동안 지도는 뒤에서 미리 불러옴)
@@ -104,6 +113,9 @@ async function start() {
   let picking: string | null = null; // 위치를 고르는 중인 시설 ID
   let pickAt: [number, number] | null = null; // 시설 고르는 중 지도에서 누른 자리 (경도, 위도)
   let busLoaded = false; // 버스정류장 점을 불러왔나
+  let layersApplied = false; // 교통 층 상태를 지도에 적용했나
+  const layers: Record<'rail' | 'metro' | 'bus', boolean> = (() => { try { return { rail: true, metro: true, bus: true, ...JSON.parse(localStorage.getItem('gv.layers') ?? '{}') }; } catch { return { rail: true, metro: true, bus: true }; } })(); // 교통 층 켜짐 (기억)
+  const applyLayers = () => (['rail', 'metro', 'bus'] as const).forEach((g) => mapView.setTransitLayer(g, layers[g])); // 지도에 적용
   const freshMenu = new Set<string>(); // 새로 열린 메뉴 ('새' 점, 누르면 지움)
   let traces: { unit: string; icon: string; label: string; kind: string; until: number; delay: number }[] = []; // 방금 고른 대응의 지도 흔적 (몇 초 뒤 사라짐, delay = 늦게 나타나는 시간)
   const dist = (a?: [number, number], b?: [number, number]) => (a && b ? Math.hypot((a[0] - b[0]) * 0.8, a[1] - b[1]) * 111 : 99); // 두 위치 거리 (km, 근사)
@@ -170,10 +182,28 @@ async function start() {
     if (mapMode === 'events') return { values: all((u) => sim.opinion[u].impact), ramp: 'heat' }; // 사건 영향
     if (mapMode === 'industry') return { values: all((u) => (world.unit(u)!.tags.some((t) => INDUSTRY_TAGS.includes(t)) ? 1 : 0)), ramp: 'category' }; // 산업도시
     if (mapMode === 'transit') return { values: all((u) => busDensity(u)), ramp: 'transit' }; // 교통: 버스정류장 밀도 (곳/km², 데이터 없는 곳은 옅게)
+    if (mapMode === 'pop') return { values: all((u) => youthRatio(u)), ramp: 'youth' }; // 인구 구조: 청년 ÷ 고령 5단계 (중립 먹 단색)
+    if (mapMode === 'density') return { values: all((u) => popDensity(u)), ramp: 'density' }; // 인구 밀도
     return { values: null, ramp: 'opinion' }; // 기본
   }
 
   // 지도 위 표시: 사업 위치(쪽빛 원) + 시위 현수막(최근 사건이 큰 곳)
+  let mapOnly = false; // 지도만 보기 (V-59)
+  // 지도만 보기 켜고 끄기 (패널을 접고 '내 성과' 층을 보임)
+  function setMapOnly(on: boolean) {
+    mapOnly = on; // 상태
+    document.body.classList.toggle('map-only', on); // 패널 숨김 (style.css)
+    $('maponly').classList.toggle('on', on); // 버튼
+    $('maponly').innerHTML = on ? '패널 보기 <kbd>M</kbd>' : '지도만 <kbd>M</kbd>'; // 글
+    if (mapReady) mapView.setMarkers(markers()); // 내 성과 층
+  }
+  // 내 성과 층: 내 결정 · 시설 입지가 있었던 시군구마다 금 고리 + 횟수 (금 = 내 것 표식)
+  function mineMarkers(): MapMarker[] {
+    const count = new Map<string, string[]>(); // 시군구 → 결정 글들
+    sim.chronicle.filter((e) => (e.kind === 'decision' || e.kind === 'facility') && e.unit && unitPos.has(e.unit)).forEach((e) => { const a = count.get(e.unit!) ?? []; a.push(e.text); count.set(e.unit!, a); }); // 모으기
+    return [...count].map(([u, texts]) => ({ kind: 'mine' as const, lngLat: unitPos.get(u)!, text: String(texts.length), title: `${world.unit(u)?.name ?? ''} — 내 결정 ${texts.length}번\n${texts.slice(-4).join('\n')}`, onClick: () => locate(u) })); // 금 고리 + 횟수
+  }
+
   function markers(): MapMarker[] {
     const list: MapMarker[] = sim.progress.projects
       .filter((p) => unitPos.has(p.unit)) // 위치를 아는 사업만
@@ -184,7 +214,8 @@ async function start() {
     if (picking && pickAt && selectedUnit) list.push({ kind: 'fac-pin', lngLat: pickAt, text: findFacility(picking)!.icon, title: '여기에 설치하려면 선택 상자의 "여기에 설치"' }); // 고르는 중 = 누른 자리에 점선 핀
     const hot = world.unitIds.filter((u) => sim.opinion[u].impact >= 60).slice(0, 8); // 사건 영향이 큰 곳 최대 8곳
     hot.forEach((u) => list.push({ kind: 'banner', lngLat: unitPos.get(u)!, text: '반대!', title: `${world.unit(u)!.fullName}: 최근 사건` })); // 현수막
-    sim.decisions.filter((d) => !d.locked && d.unit && unitPos.has(d.unit)).forEach((d) => list.push({ kind: 'event', lngLat: unitPos.get(d.unit!)!, text: '!', title: `${d.title} (눌러서 기사 보기)`, onClick: () => showArticle(d) })); // 사건 '!' (V-44)
+    sim.decisions.filter((d) => !d.locked && d.unit && unitPos.has(d.unit)).forEach((d) => list.push({ kind: 'event', lngLat: (d.data?.dong && dongLayer?.labelOf(d.data.dong)) || unitPos.get(d.unit!)!, text: '!', title: `${d.title} (눌러서 기사 보기)`, onClick: () => showArticle(d) })); // 사건 '!' (V-44)
+    if (mapOnly) list.push(...mineMarkers()); // 지도만 보기 = 내 성과 층
     return list; // 표시 목록
   }
 
@@ -199,7 +230,7 @@ async function start() {
   // 기사 크게 보기 (V-44): 결재 안건과 같은 안건을 신문 전면으로
   function showArticle(d: Decision) {
     const near = sim.news.filter((n) => n.small); // 단신 = 전조
-    openArticle({ decision: d, place: world.unit(d.unit!)?.fullName ?? '', dateText: dateLabel(sim.nation.turn), spread: spreadFor(sim.progress.player.homeUnits.includes(d.unit ?? '')), briefs: near, mapSvg: articleMap(d.unit!) }, (opt) => onChoose(d.id, opt), locate); // 고르면 같은 처리
+    openArticle({ decision: d, place: world.unit(d.unit!)?.fullName ?? '', dateText: dateLabel(sim.nation.turn), spread: spreadFor(sim.progress.player.homeUnits.includes(d.unit ?? '')), briefs: near, mapSvg: articleMap(d.unit!), review: (o) => reviewOf(sim, ctx, d, o) }, (opt) => onChoose(d.id, opt), locate); // 결재하면 같은 처리 (검토 카드 G-60)
   }
 
   // 기사용 작은 지도: 사건 시군구(먹칠) + 맞닿은 시군구(옅게), 실제 경계로
@@ -253,6 +284,7 @@ async function start() {
       poll: o.poll, truth: o.surveyed ? o.truth : null, // 보이는 여론 · 진짜 민심
       dongCount: world.hierarchy.dongsOf(u.id).length, // 읍면동 개수
       picking: picking ? findFacility(picking)!.name : null, // 고르는 중인 시설
+      pop: { total: popOf(u.id)[0], ratio: youthRatio(u.id), stage: ratioStage(youthRatio(u.id)) }, // 인구 (행안부)
       transit: { metro: metroCount(sim, ctx, u.id), rail: stationsIn(u.id).rail, lines: linesIn(u.id, sim.transit), bus: busStopsIn(u.id), density: busDensity(u.id) }, // 교통 (역 · 노선 · 버스정류장)
     };
   }
@@ -275,6 +307,7 @@ async function start() {
   }
 
   // 화면 전체를 현재 상태에 맞게 다시 그리는 함수
+  const kpiHist: Record<number, number[]> = {}; // 분기별 처음 지표 값 (지역 핵심 '지난 분기 대비', V-61)
   function refresh() {
     const player = sim.progress.player; // 내 캐릭터
     // 지도 (준비가 끝난 뒤에만)
@@ -289,6 +322,7 @@ async function start() {
       mapView.setMarkers(markers()); // 사업 · 현수막
       mapView.setPicking(!!picking); // 위치 고르기 커서
       drawTransit(); // 노선도 (바뀐 경우만)
+      if (!layersApplied) { applyLayers(); layersApplied = true; } // 기억한 교통 층 상태 (처음 한 번)
       // 읍면동 이름표: 크게 확대했을 때, 선택한 시군구(없으면 내 영역) 안만
       const dongUnits = selectedUnit ? [selectedUnit] : player.homeUnits; // 이름표를 붙일 시군구
       mapView.setDongLabels(dongLayer && zoom >= 9.5 ? dongUnits.flatMap((u) => world.hierarchy.dongsOf(u)).map((id) => ({ id, text: world.hierarchy.dongName(id), lngLat: dongLayer!.labelOf(id)! })).filter((l) => l.lngLat) : []); // 읍면동 이름표
@@ -296,13 +330,30 @@ async function start() {
     // 위 띠
     const place = `${player.homeUnits.map((u) => world.unit(u)?.fullName).join(', ')} · ${player.title.match(/구의원|구청장|국회의원|시도지사|대통령/)?.[0] ?? ''}`; // 내 지역 이름 · 자리
     renderTopbar($('topbar'), place, [
-      { label: '지지율', value: `${mySupport(sim)}%`, note: '목표 50%' }, // 내 지역 여론조사 평균 + 올해 목표선 (V-55)
+      { label: '지지율', value: `${mySupport(sim)}%`, note: `목표 ${goalOf(yearOf(sim.nation.turn))}%` }, // 내 지역 여론조사 평균 + 올해 목표선 (V-55)
       { label: '자금', value: `${player.funds.toLocaleString()}만` }, // 자금 (만 원)
       ...(isOpen(sim, 'stats2') ? [{ label: '조직력', value: `${player.organization}` }, { label: '신념', value: `${player.belief}` }] : []), // 2년차부터 조직력 · 신념 (단계적 공개)
-    ], dateLabel(sim.nation.turn), (() => { const g = gateOf(sim); return { label: g.label, hint: g.hint, ready: g.ready, year: g.kind === 'year' }; })(), nextTurn); // 1턴 = 1분기 (G-01) · 턴 관문 (G-57)
+    ], sim.career?.ending ? `${dateLabel(sim.nation.turn - 1)} · 임기 끝` : dateLabel(sim.nation.turn), (() => { const g = gateOf(sim); return { label: g.label, hint: g.hint, ready: g.ready, year: g.kind === 'year' }; })(), nextTurn); // 1턴 = 1분기 (G-01) · 턴 관문 (G-57)
     // 왼쪽
     renderCharacter($('character'), player, mySupport(sim), (findStance(sim.stance)?.name ?? '') + (sim.stance2 ? ` + ${findStance(sim.stance2)?.name}` : '')); // 캐릭터 (주 + 보조 기조)
-    renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview, (d) => openForecastTree(d, readingOf(sim.progress.aides), sim.progress.aides.slice(0, 2).map((a) => ({ name: a.name, role: a.role, level: a.level ?? 1, dots: abilityDots(a), ...hitsOf(sim, a.name), honest: a.loyalty >= 50 })), sim.predictions ?? [], sim.nation.turn), { simple: !!sim.unlocked && sim.nation.turn <= 2, traces: isOpen(sim, 'traces') }); // 결재 안건 (사건 → 대응) + 지도 미리보기 + 나비효과 나무
+    const homeFuel = Math.round(player.homeUnits.reduce((s, u) => s + (sim.opinion[u]?.fuel ?? 0), 0) / Math.max(1, player.homeUnits.length)); // 내 지역 불만 평균
+    const kv = [mySupport(sim), homeFuel, Math.round(player.organization), Math.round(player.funds)]; // 지표 값
+    kpiHist[sim.nation.turn] ??= kv; // 이 분기 처음 값 (변화 기준)
+    const kp = kpiHist[sim.nation.turn - 1] ?? kpiHist[sim.nation.turn]; // 지난 분기 처음 값
+    const gp = sim.yearPlan; const gAg = planAgendas(gp).map((id) => findAgenda(id)).filter((a): a is NonNullable<typeof a> => !!a); const gFac = gp?.facility ? FACILITIES.find((f) => f.id === gp.facility) : undefined; // 올해의 과제
+    const KIND_LABEL: Record<string, string> = { issue: '결재', protest: '시위', siting: '입지', accident: '사고', shortcut: '제안', crisis: '위기' }; // 할 일 머리 글
+    renderGlance($('glance'), {
+      plan: isOpen(sim, 'plan') && gp ? { year: gp.year, agendas: gAg.map((a) => `${a.icon} ${a.name}`), left: gp.quartersLeft, facility: gFac ? `${gFac.icon} ${gFac.name}${gp.placed ? ' (위치 정함)' : ''}` : undefined } : null,
+      goal: { now: mySupport(sim), target: goalOf(yearOf(sim.nation.turn)) },
+      kpis: sim.unlocked && sim.nation.turn < 2 ? [] : [ // 2턴부터 (1턴 화면은 단순하게, 단계적 공개)
+        { name: '지지율', value: `${kv[0]}%`, delta: kv[0] - kp[0], unit: '%p' },
+        { name: '불만', value: `${kv[1]}`, delta: kv[1] - kp[1], title: '내 지역 불만 연료 평균 (높으면 시위 · 민원이 터지기 쉬움)' },
+        { name: '조직력', value: `${kv[2]}`, delta: kv[2] - kp[2] },
+        { name: '자금', value: `${kv[3].toLocaleString()}만`, delta: kv[3] - kp[3], unit: '만' },
+      ],
+      todos: sim.decisions.map((d) => ({ label: KIND_LABEL[d.kind] ?? '결재', title: d.title, sub: `${/^📍\s*([^·]+?)\s*·/.exec(d.desc)?.[1] ?? (d.unit ? world.unit(d.unit)?.name ?? '' : '')} · ${d.locked ? `결재함 「${d.options.find((o) => o.id === d.locked)?.label ?? ''}」` : `대응 ${d.options.length}가지`}`, done: !!d.locked, unit: d.unit, required: d.required })),
+    }, (i) => { openDecisionAt(i); refresh(); }, locate); // 내 지역 한눈에 (V-61)
+    renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview, (d) => openForecastTree(d, readingOf(sim.progress.aides), sim.progress.aides.slice(0, 2).map((a) => ({ name: a.name, role: a.role, level: a.level ?? 1, dots: abilityDots(a), ...hitsOf(sim, a.name), honest: a.loyalty >= 50 })), sim.predictions ?? [], sim.nation.turn), { simple: !!sim.unlocked && sim.nation.turn <= 2, traces: isOpen(sim, 'traces'), review: (d, o) => reviewOf(sim, ctx, d, o) }); // 결재 안건 (사건 → 대응) + 지도 미리보기 + 나비효과 나무
     drawCrumb(); // 위치 경로
     // 지역 현황 서랍 (V-46): 열려 있으면 왼쪽 패널이 캐릭터 · 결재 안건 대신 이것을 보여 줌
     $('left').classList.toggle('region-mode', regionOpen); // 자리 대신하기 (style.css)
@@ -358,7 +409,7 @@ async function start() {
     const home = sim.progress.player.homeUnits; // 내 지역
     const ids = new Set([...home, ...home.flatMap((u) => world.unitNeighbors(u))]); // 내 지역 + 이웃
     const feats = world.units.features.filter((f) => ids.has(f.properties.id)); // 그릴 시군구
-    openYearReport(r, feats, home, () => openChronicle(sim.chronicle, null, locate), locate, () => { refresh(); after(); }); // 창 열기 → 닫으면 다음 일 (새해 브리핑 → 올해의 과제)
+    openYearReport(r, feats, home, () => openChronicle(sim.chronicle, null, locate), locate, () => { refresh(); after(); }, !!sim.career?.ending); // 창 열기 → 닫으면 다음 일 (새해 브리핑 → 올해의 과제 · 임기 끝이면 '결과 보기')
   }
 
   // 엔딩 화면 (G-59): 당선이면 지도가 시도로 물러나는 '범위가 열리는 장면' 뒤에
@@ -367,7 +418,7 @@ async function start() {
     if (!e) return; // 아직 아님
     const home = sim.progress.player.homeUnits; // 내 지역
     const ids = new Set([...home, ...home.flatMap((u) => world.unitNeighbors(u))]); // 내 지역 + 이웃
-    const win = e.kind === 'reelect' || e.kind === 'mayor' || e.kind === 'assembly'; // 당선
+    const win = e.kind === 'reelect' || e.kind === 'council' || e.kind === 'assembly'; // 당선
     let seen: EndingKind[] = []; // 이 브라우저에서 본 엔딩 (엔딩 도감)
     try { seen = JSON.parse(localStorage.getItem('gv.endings') ?? '[]'); if (!seen.includes(e.kind)) { seen.push(e.kind); localStorage.setItem('gv.endings', JSON.stringify(seen)); } } catch { seen = [e.kind]; } // 저장소를 못 쓰면 이번 것만
     const hits = sim.progress.aides.slice(0, 2).map((a) => { const mine = (sim.predictions ?? []).map((p) => ({ p, x: p.preds.find((q) => q.aide === a.name) })).filter((m) => m.x); return { name: a.name, hits: mine.filter((m) => Math.abs(m.x!.value - m.p.actual) <= m.x!.err).length, total: mine.length }; }); // 임기 전체 적중
@@ -388,7 +439,7 @@ async function start() {
 
   // 올해의 과제 창 (매년 1분기, 아직 안 정했으면)
   function planIfNeeded(): void {
-    if (!needsPlan(sim) || !isOpen(sim, 'plan')) return; // 올해 것을 이미 정했거나, 1년차 첫 결재 전 (V-57: 첫 결재 뒤 측근이 띄움)
+    if (sim.career?.ending || !needsPlan(sim) || !isOpen(sim, 'plan')) return; // 올해 것을 이미 정했거나, 1년차 첫 결재 전 (V-57: 첫 결재 뒤 측근이 띄움)
     const year = yearOf(sim.nation.turn); // N년차
     const choices = () => ({
       year, calendarYear: START_YEAR + year - 1, funds: sim.progress.player.funds, facilities: FACILITIES, goal: bigGoal(year), pick: planLimits(year).pick, canReroll: sim.rerollYear !== year, // 큰 목표 · 고를 수 · 다른 후보
@@ -524,21 +575,24 @@ async function start() {
   setDrawer(drawerOpen); // 저장된 서랍 상태 반영 (+ 메뉴 그리기)
   // Esc 키 → 서랍 닫기
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerOpen) setDrawer(false); });
+  document.addEventListener('keydown', (e) => { const t = e.target as HTMLElement; if ((e.key === 'm' || e.key === 'M' || e.key === 'ㅡ') && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(t.tagName) && !document.querySelector('.modal-back')) setMapOnly(!mapOnly); }); // M = 지도만 보기 (한글 자판 ㅡ도)
+  $('maponly').addEventListener('click', () => setMapOnly(!mapOnly)); // 버튼
 
   // 지도 모드 버튼
-  const READY_MODES = ['base', 'poll', 'true', 'industry', 'transit']; // 구현된 모드 (인구 · 땅은 데이터를 넣은 뒤)
+  const READY_MODES = ['base', 'poll', 'true', 'industry', 'transit', 'pop', 'density']; // 구현된 모드 (땅은 데이터를 넣은 뒤)
   const drawModes = () => renderMapModes($('map-modes'), mapMode, (id) => {
     if (!READY_MODES.includes(id)) { toast(`지도 모드 「${MAP_MODES.find((m) => m.id === id)?.label}」: 준비 중`); return; } // 준비 중
     mapMode = id; // 모드 바꾸기
     if (id === 'true' && !world.unitIds.some((u) => sim.opinion[u].surveyed)) toast('아직 조사한 지역이 없다. 시군구를 눌러 "여론조사 의뢰"를 해 보세요.'); // 안내
     drawModes(); // 버튼 다시 그리기
     refresh(); // 지도 갱신
-  }, ['base', 'poll', ...(isOpen(sim, 'modes') ? ['transit', 'industry'] : [])], isOpen(sim, 'trueTab')); // 보이는 모드 (단계적 공개) · 여론 안 '조사한 민심' 탭
+  }, ['base', 'poll', ...(isOpen(sim, 'modes') ? ['pop', 'transit', 'industry'] : [])], isOpen(sim, 'trueTab'), isOpen(sim, 'modes') ? layers : undefined, (g) => { layers[g] = !layers[g]; try { localStorage.setItem('gv.layers', JSON.stringify(layers)); } catch { /* 무시 */ } if (mapReady) applyLayers(); drawModes(); }); // 보이는 모드 (단계적 공개) · 여론 안 '조사한 민심' 탭 · 교통 층 토글 (평가 round 2, 지도 모드가 열린 뒤 — 1턴 15개 요소 유지)
   drawModes(); // 처음 그리기
   refresh(); // 패널 먼저 그리기 (지도는 아직 준비 중)
 
   await mapView.ready; // 지도 준비될 때까지 기다리기
   mapReady = true; // 이제 지도에도 그릴 수 있음
+  loadDongs().then((layer) => { dongLayer = layer; mapView.setDongs(layer.dongs); refresh(); }); // 읍면동을 미리 불러옴 (이슈 '!'를 동 지점에 찍으려고, 평가 round 2)
   $('decision').addEventListener('redraw', () => refresh()); // 결재 안건이 다음 안건으로 넘어갈 때 다시 그리기
   if (drawerOpen) mapView.setRightInset(drawerWidth(), null); // 저장된 상태가 "서랍 열림"이면 처음부터 여백 맞춤
   mapView.setContext(context.countries, context.labels); // 주변국

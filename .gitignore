@@ -8,3 +8,7 @@ dist/
 docs/research/slides/*.pptx
 # 지도 원본 데이터 (용량이 큼, scripts/build-map.mjs 안내대로 다시 받을 수 있음)
 data-raw/
+
+# API 키 (공개 저장소에 올리면 안 됨) — 예시는 .env.example
+.env
+.env.local

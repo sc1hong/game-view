@@ -23,6 +23,9 @@
       <!-- 왼쪽: 내 캐릭터 카드 + 결정 패널 (view/leftpanel.ts가 채움) -->
       <aside id="left">
         <section id="character"></section>
+        <!-- 내 지역 한눈에 (V-61: 올해의 과제 · 지역 핵심 · 이번 분기 할 일, view/glance.ts) -->
+        <section id="glance"></section>
+        <!-- 결재 창 = 검토 카드 (V-58: 할 일을 누르면 패널 오른쪽에 뜸, view/leftpanel.ts) -->
         <section id="decision"></section>
         <!-- 지역 현황 서랍 (V-46: 메뉴 '현'을 누르면 캐릭터 · 결재 안건 자리를 대신함) -->
         <section id="region"></section>
@@ -33,6 +36,8 @@
         <div id="map"></div>
         <!-- 위치 경로 (지도 왼쪽 위: 대한민국 › 시도 › 시군구) -->
         <div id="crumb"></div>
+        <!-- 지도만 보기 (V-59 · G-62 ①: 패널을 접고 지도 + '내 성과' 층, M 키) -->
+        <button id="maponly" title="지도만 보기 (M) — 패널을 접고 내 결정이 바꾼 곳을 금 고리로">지도만 <kbd>M</kbd></button>
         <!-- 의제 카드 손패 (지도 아래쪽에 펼쳐짐, view/cardhand.ts가 채움) -->
         <div id="hand"></div>
         <!-- 지도 위에 떠 있는 선택 정보 상자 (시군구를 클릭하면 보임) -->

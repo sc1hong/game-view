@@ -15,10 +15,10 @@ import type { EventTemplate } from './catalog';
 export const MORE_EVENTS: EventTemplate[] = [
   // ── 정기 사건 (G-46 ① 달력 · G-57 연말 필수 과제) ──
   // 승진 · 엔딩 (G-59): C-02 출마 결정 · C-03 공천 탈락 뒤 · C-04 선거 전 돌발 · C-05 주민소환 (core/career.ts가 띄우고 결과를 반영)
-  { id: 'C-02', kind: '🏛', calendar: true, tags: [], object: '다음 선거 출마', axes: [12], title: '[4년차 필수] 다음 선거, 어디에 나설 것인가', desc: '임기 마지막 해. 출마할 자리를 정해야 공천 준비가 시작된다. 큰 자리일수록 당선선이 높다 (재선 ×0.8 · 구청장 ×1.0 · 국회의원 ×1.1).',
+  { id: 'C-02', kind: '🏛', calendar: true, tags: [], object: '다음 선거 출마', axes: [12], title: '[4년차 필수] 다음 선거, 어디에 나설 것인가', desc: '임기 마지막 해. 같은 날 치르는 지방선거에서 구의원 재선이냐 시의원이냐, 아니면 총선에 국회의원으로 뛰어드느냐. 자리가 클수록 상대 후보가 강하다.',
     responses: [
       { id: 'a', means: '—', label: '구의원 재선 (당선선 낮음)', fx: { org: 1 } },
-      { id: 'b', means: '—', label: '구청장 도전', fx: { org: -1, press: 1 } },
+      { id: 'b', means: '—', label: '시의원 도전 (Lv2)', fx: { org: -1, press: 1 } },
       { id: 'c', means: '—', label: '국회의원 도전 (당선선 높음)', fx: { org: -2, press: 2 } },
     ], none: { org: -1 } },
   { id: 'C-03', kind: '👤', calendar: true, tags: [], object: '공천 탈락', axes: [12], title: '[필수] 공천을 받지 못했다 — 무소속으로라도 나설까', desc: '당은 다른 사람을 택했다. 무소속이면 득표율 −10%p를 안고 싸워야 한다.',
@@ -38,7 +38,7 @@ export const MORE_EVENTS: EventTemplate[] = [
       { id: 'b', means: '구의회 발언', label: '정면 돌파', fx: { org: 2, press: -2 } },
       { id: 'c', means: '—', label: '사퇴', fx: {} },
     ], none: { press: -2 } },
-  { id: 'C-01', kind: '🏛', calendar: true, tags: [], title: '[연말 필수] 구 예산안 심의 표결 — 내년 살림을 정한다', desc: '구청이 낸 내년 예산안이 본회의에 올라왔다. 이 표결을 마쳐야 한 해를 마칠 수 있다. 기권(무대응)도 기록에 남는다.',
+  { id: 'C-01', kind: '🏛', calendar: true, tags: [], title: '{동} 복합청사 {액}… 상인회 "주차장 80면 사라진다"', desc: '{구}가 낸 내년 예산안이 본회의 표결을 앞둔 가운데, 최대 쟁점은 {동} 복합청사 신축비 {금액}이다. 구청은 "흩어진 행정복지센터를 합치면 연 4억 원을 아낀다"는 입장이지만, 상인회는 공사 2년간 손님이 끊긴다며 맞선다.', news: { money: [80, 250], speaker: '상인회장', quote: "{인물}는 '청사보다 주차장이 먼저'라고 말했다." },
     responses: [
       { id: 'a', means: '구의회 발언', label: '원안 찬성', fx: { org: 2, press: 1 }, fits: ['fiscal'] },
       { id: 'b', means: '조례 발의', label: '수정안: 우리 동네 사업 증액', fx: { support: 3, press: -1 }, fits: ['balance', 'welfare'], clashes: ['fiscal'], later: { text: '"구의원들 예산 나눠 먹기" 기사에 내 수정안이 실렸다.', support: -2, after: 3 } },

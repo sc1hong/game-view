@@ -9,6 +9,7 @@
 
 // 필요한 타입 · 도구 가져오기
 import type { Decision, DecisionOption, Sim, SimContext } from './sim-types';
+import { makeSlots, fillSlots } from './newsfill'; // 기사 칸 채우기 (P-32)
 import type { Effect, EventTemplate } from './catalog';
 import { CATALOG } from './catalog';
 import { shockWeight, sensitivity, SHOCK_NAME, FOREIGN_NAME } from './shocks';
@@ -18,6 +19,7 @@ import { averagePoll } from './opinion';
 import { quarterOf } from './calendar';
 import { record } from './chronicle';
 import { recordPredictions } from './predict';
+import { fillJosa } from './josa';
 import { applyCareerChoice } from './career';
 import { shiftTruth } from './opinion';
 
@@ -97,13 +99,19 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
   const unit = pickPlace(t, sim, ctx, random); // 장소
   const place = ctx.unitName(unit).split(' ').pop()!; // 짧은 지역 이름 (예: 종로구)
   const variant = t.variants ? Object.entries(t.variants).find(([tag]) => ctx.tagsOf(unit).includes(tag))?.[1] : undefined; // 태그별 변형 제목 (재난형 상황 사건)
-  const title = (variant ?? t.title).replace('{place}', place); // 제목 완성
+  const rough = fillJosa(variant ?? t.title, 'place', place); // 동을 고르기 전 제목 (제목에 동 이름이 있으면 그 동으로)
   const w = t.shock ? shockWeight(t.shock, ctx.tagsOf(unit)) : 0; // 전국 충격 가중치 (−2 ~ +1)
   const sens = t.foreign ? sensitivity(t.foreign, ctx.tagsOf(unit)) : 0; // 지역 외신 민감도 (0 ~ 3)
   const scale = t.shock ? (w <= -2 ? 1.5 : w < 0 ? 1 : 0.5) : t.foreign ? sens / 2 : 1; // 무대응 대가 크기 (크게 맞는 곳일수록 큼)
   const none: Effect = { ...t.none, ...(t.none.fuel ? { fuel: Math.round(t.none.fuel * scale) } : {}), ...(t.none.support ? { support: Math.round(t.none.support * scale) } : {}) }; // 무대응 효과 (크기 반영)
   const badge = t.shock ? `[전국 충격 · ${SHOCK_NAME[t.shock]} · 우리 지역 ${w <= -2 ? '크게 맞음' : w < 0 ? '보통' : w > 0 ? '오히려 기회' : '영향 적음'}] ` : t.foreign ? `[지역 외신 · ${FOREIGN_NAME[t.foreign]} · 민감도 ${'●'.repeat(sens)}${'○'.repeat(3 - sens)}] ` : ''; // 외신 2층 표시
-  const entry = record(sim.chronicle, { turn: sim.nation.turn, kind: 'event', unit, causes: [...sim.opinion[unit].causes.slice(0, 2)], text: `${t.kind} ${title}` }); // 연대기 (지역의 불만 원인과 연결)
+  const dongs = ctx.dongsOf(unit); // 그 시군구의 읍면동
+  const dong = dongs.find((x) => { const base = x.name.replace(/[동읍면]$/, '').replace(/[0-9·.]+$/, ''); return base.length >= 2 && rough.includes(base); }) ?? (dongs.length ? dongs[Math.floor(random() * dongs.length)] : undefined); // 이슈 지점 (제목에 동 이름이 있으면 그 동, 아니면 시드 난수 · 평가 round 2)
+  const slots = makeSlots(sim, ctx, unit, dong, t.news ?? {}, random); // 기사 칸 값 (P-32: {동} {시설} {금액} {인원} {인물} {이웃구})
+  const title = fillSlots(rough, slots); // 제목 완성 (칸 + 받침에 맞는 조사)
+  const quote = t.news?.quote ? fillSlots(t.news.quote, { ...slots, 인물: fillSlots(slots.인물, slots) }) : undefined; // 인용 (소속 안 {동}도 채움)
+  const entry = record(sim.chronicle, { turn: sim.nation.turn, kind: 'event', unit, causes: [...sim.opinion[unit].causes.slice(0, 2)], text: `${t.kind} ${title}${dong ? ` (${dong.name})` : ''}` }); // 연대기 (지역의 불만 원인과 연결)
+  (sim.causeAxes ??= {})[entry.id] = t.axes ?? []; (sim.causeObjects ??= {})[entry.id] = t.object ?? ''; // 이 사건의 축 · 대상 (시위 원인 판정용, P-31)
   const stance = findStance(sim.stance); // 내 기조
   const rival = rivalOf(sim.stance); // 짝 기조
   const fitTag = (fits?: string[], clashes?: string[]): DecisionOption['stance'] =>
@@ -121,12 +129,12 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
   const a1 = sim.progress.aides[0]; // 측근 1
   const a2 = sim.progress.aides[1]; // 측근 2
   return {
-    id: entry.id, kind: 'issue', icon: t.kind, title, desc: badge + t.desc, unit, origin: entry.id, options, severity: 1, catalogId: t.id, required: t.calendar || undefined, // 안건 (정기 사건 = 필수 과제)
+    id: entry.id, kind: 'issue', icon: t.kind, title, desc: (dong ? `📍 ${dong.name} · ` : '') + badge + fillSlots(t.desc, slots), quote, unit, origin: entry.id, options, severity: 1, catalogId: t.id, required: t.calendar || undefined, // 안건 (정기 사건 = 필수 과제)
     tips: [
       ...(a1 ? [{ who: `${a1.name} · ${a1.role}`, text: `「${t.responses[1]?.label ?? t.responses[0].label}」 쪽이 뒤탈이 적습니다.` }] : []), // 엇갈리는 조언 1
       ...(a2 ? [{ who: `${a2.name} · ${a2.role}`, text: `「${t.responses[0].label}」로 확실히 하시죠. 우리 표가 거기 있어요.` }] : []), // 엇갈리는 조언 2
     ],
-    data: { units: unit }, // 사건 지역
+    data: { units: unit, ...(dong ? { dong: dong.id } : {}) }, // 사건 지역 (+ 동)
   };
 }
 
@@ -248,6 +256,7 @@ export function resolveIssue(sim: Sim, ctx: SimContext, d: Decision, optionId: s
   const unit = d.unit!; // 사건 지역
   const turn = sim.nation.turn; // 지금 턴
   const entry = record(sim.chronicle, { turn, kind: 'decision', unit, causes: [d.origin], text: `${d.title} → 「${opt.label}」` }); // 결정 기록
+  if (sim.causeAxes?.[d.origin]) { sim.causeAxes[entry.id] = sim.causeAxes[d.origin]; (sim.causeObjects ??= {})[entry.id] = sim.causeObjects?.[d.origin] ?? ''; } // 결정도 같은 축 · 대상
   const scale = d.severity && d.severity > 1 ? 1.5 : 1; // 커진 사건은 결과도 큼
   const fx: Effect = Object.fromEntries(Object.entries(opt.fx ?? {}).map(([k, v]) => [k, k === 'funds' ? v : Math.round((v as number) * scale)])); // 크기 반영 (비용은 그대로)
   const real = applyEffect(sim, unit, fx, random, entry.id); // 효과 적용 (실제값)

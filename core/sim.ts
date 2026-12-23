@@ -193,6 +193,7 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
 
   // 2) 민심 흐름 → 정부 지지율 = 전국 여론조사 평균
   driftOpinion(sim.opinion, sim.repression, random); // 여론조사 · 불만 갱신
+  for (const u of sim.progress.player.homeUnits) { const o = sim.opinion[u]; if (o && o.truth > 45) o.truth = Math.max(45, o.truth - 1); } // 자연 감소 (G-63 ②): 분기마다 −1 (피로 · 기대치, 45% 밑으로는 안 깎음)
   sim.nation.stats.support = averagePoll(sim.opinion, ctx.unitIds); // 나라 지지율 동기화
 
   // 3) 사건들
@@ -224,16 +225,18 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
   recordTrack(sim, ctx, random, adv.finished.filter((p) => sim.progress.player.homeUnits.includes(p.unit)).length); // 내 지역 기록 한 칸 (이 지역 완공 수 반영)
   sim.sitedFacilities = []; // 시설 배치 기록 비우기
   // 6) 연말 결산 (방금 끝난 턴이 4분기였으면, G-57)
+  const lastTurn = yearOf(turn) === 4 && isYearEnd(turn); // 임기 마지막 턴 (4년차 4분기 → 선거)
   if (isYearEnd(turn)) {
     const r = closeYear(sim, ctx, turn); // 성적표 · 보상 · 대가
-    msgs.unshift(`📋 ${r.year}년차 결산 — ${r.goal.met ? '목표 달성' : '목표 미달'}${r.risk ? ' · 공천 위험' : ''} · ${yearOf(sim.nation.turn)}년차 시작`); // 알림
-    startYear(sim, ctx); // 새해 1월 사진
+    msgs.unshift(`📋 ${r.year}년차 결산 — ${r.goal.met ? '목표 달성' : '목표 미달'}${r.risk ? ' · 공천 위험' : ''}${lastTurn ? ' · 선거 결과' : ` · ${yearOf(sim.nation.turn)}년차 시작`}`); // 알림
+    if (!lastTurn) startYear(sim, ctx); // 새해 1월 사진 (임기 마지막이면 없음)
     if (yearOf(sim.nation.turn) <= 4) snapMap(sim, ctx, `${yearOf(sim.nation.turn)}년차 시작`); // 4년 지도 한 장 (임기 4년 안에서만)
-    dealPlanCards(sim, random, ctx.tagsOf(sim.progress.player.homeUnits[0])); // 새해 올해의 과제 후보 (2년차부터 5장)
+    if (!lastTurn) dealPlanCards(sim, random, ctx.tagsOf(sim.progress.player.homeUnits[0])); // 새해 올해의 과제 후보 (2년차부터 5장)
   }
   // 7) 출마 · 공천 · 선거 · 중도 실패 (G-59): 4년차 일정 · 주민소환 · 무대응 버티기 차단 → 엔딩
   const cs = careerStep(sim, ctx, turn, random); // 경력 처리
   msgs.push(...cs.msgs); // 알림
   for (const id of cs.spawn) msgs.push(...spawnTemplate(sim, ctx, random, id)); // 다음 턴 필수 사건 (출마 결정 · 선거 전 돌발 · 공천 탈락 뒤 · 주민소환)
+  if (sim.career?.ending) { sim.decisions = []; sim.hand = []; } // 임기가 끝났으면 다음 분기 사건 · 후보를 만들지 않음 (평가 round 2: 5년차 사건이 떠 있던 것)
   return msgs; // 알림 반환
 }

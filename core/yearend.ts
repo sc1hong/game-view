@@ -44,7 +44,8 @@ export interface YearReport {
 }
 
 // 연간 목표 (임시): 내 지역 지지율 50% 이상
-const GOAL = 50;
+// 연말 목표 지지율 (G-63: 해마다 올라감 — 1년차 50 · 2년차 52 · 3 ~ 4년차 55, 무작위로는 못 채우게)
+export const goalOf = (year: number) => [50, 52, 55, 55][Math.min(3, Math.max(0, year - 1))];
 
 // 숫자를 0 ~ 100 사이로 자르는 도구
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
@@ -66,6 +67,7 @@ export function closeYear(sim: Sim, ctx: SimContext, turn: number): YearReport {
   const p = sim.progress.player; // 내 캐릭터
   const ys = sim.yearStart ?? { turn: turn - 3, poll: {}, support: homeAvg(sim, 'poll'), fuel: homeAvg(sim, 'fuel'), org: p.organization, belief: p.belief }; // 사진이 없으면(옛 세이브) 지금 값
   const support = homeAvg(sim, 'poll'); // 지금 지지율
+  const GOAL = goalOf(yearOf(turn)); // 올해 목표선
   const fuelDrop = ys.fuel - homeAvg(sim, 'fuel'); // 불만이 줄어든 만큼 (+면 좋음)
   const home = p.homeUnits; // 내 지역
   const built = sim.chronicle.filter((e) => e.turn >= ys.turn && e.turn <= turn && e.text.includes('완공') && (!e.unit || home.includes(e.unit))).length; // 올해 내 지역 완공 수

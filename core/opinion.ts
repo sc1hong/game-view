@@ -32,6 +32,7 @@ export function initOpinion(unitIds: string[], random: () => number): Record<str
 
 // 한 지역 진짜 민심 바꾸기 (내려가면 그만큼 연료도 쌓이고, 원인 기록을 남김)
 export function shiftTruth(o: UnitOpinion, delta: number, causeId?: string): void {
+  if (delta > 0) delta *= Math.min(1, ((100 - o.truth) / 60) ** 1.2); // 체감 수확 (G-63 ②): 40% 위로는 오를수록 덜 오름 — 50%에서 ×0.8, 70%에서 ×0.43
   o.truth = clamp(o.truth + delta); // 진짜 민심 변화
   if (delta < 0) {
     o.fuel = clamp(o.fuel + -delta * 0.8); // 나빠진 만큼 불만이 쌓임
