@@ -15,6 +15,7 @@ import maplibregl, { type GeoJSONSource, type StyleSpecification } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 // GeoJSON 타입
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import { STEPS, stepExpression } from './ramp'; // 지도 색 5단계 (G-56 ④)
 
 // 배경 지도 종류: 민무늬 / 위성(정사영상)
 export type Basemap = 'plain' | 'satellite';
@@ -64,7 +65,7 @@ export type Ramp = 'opinion' | 'heat' | 'category';
 
 // 지도 위 표시 하나 (사업 = 쪽빛 원, 현수막 = 시위 · 민원)
 export interface MapMarker {
-  kind: 'project' | 'banner' | 'event' | 'pv-up' | 'pv-down' | 'fac-pin' | 'fac-build' | 'fac-done'; // 종류 (event = 사건 '!' · 누르면 기사 / pv = 미리보기 ▲▼ / fac = 시설: 고른 자리 · 공사 중 · 완공)
+  kind: 'project' | 'banner' | 'event' | 'pv-up' | 'pv-down' | 'fac-pin' | 'fac-build' | 'fac-done' | 'trace'; // 종류 (event = 사건 '!' · 누르면 기사 / pv = 미리보기 ▲▼ / fac = 시설: 고른 자리 · 공사 중 · 완공)
   sub?: string; // 작은 글 (공사 중 시설의 남은 턴 등)
   lngLat: [number, number]; // 위치
   text: string; // 글자 (사업 = 한 글자, 현수막 = 짧은 구호)
@@ -74,8 +75,8 @@ export interface MapMarker {
 
 // 지도 모드별 색 규칙 (feature-state 'v' 값 → 색)
 const RAMP_COLORS: Record<Ramp, unknown> = {
-  opinion: ['step', ['coalesce', ['feature-state', 'v'], 50], '#EFECE6', 35, '#D8D3CA', 42, '#B8B1A5', 50, '#938B7E', 58, '#6E675C', 66, '#4B463E'], // 중립 먹 단색 6단계 (C안: 정당색 · 의미색과 겹치지 않게, 진할수록 지지 높음)
-  heat: ['interpolate', ['linear'], ['coalesce', ['feature-state', 'v'], 0], 0, '#F7F5F0', 40, '#B8B1A5', 100, '#4B463E'], // 사건 영향: 먹 단색 (주홍은 도장 · 민원 · 현수막에만)
+  opinion: stepExpression(STEPS.opinion, 50), // 중립 먹 단색 5단계 (C안 · G-56 ④: 진할수록 지지 높음)
+  heat: stepExpression(STEPS.heat, 0), // 사건 영향: 먹 단색 5단계 (주홍은 도장 · 민원 · 현수막에만)
   category: ['interpolate', ['linear'], ['coalesce', ['feature-state', 'v'], 0], 0, '#F7F5F0', 1, '#2F4A6D'], // 0 = 없음, 1 = 있음 (쪽빛)
 };
 

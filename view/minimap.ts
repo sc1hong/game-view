@@ -7,6 +7,7 @@
 
 // GeoJSON 타입
 import type { Feature, Geometry, Position } from 'geojson';
+import { inkOf, STEPS } from './ramp'; // 색 5단계 (G-56 ④)
 
 // 도형 → 고리(외곽선) 목록
 function rings(g: Geometry): Position[][] {
@@ -37,10 +38,8 @@ export function minimapSvg(target: Feature, around: Feature[], w = 300, h = 150)
   </svg>`; // 이웃(옅게) + 사건 시군구(먹칠)
 }
 
-// 여론 색 6단계 (지도 '여론' 모드와 같은 중립 먹 단색, view/map.ts RAMP_COLORS.opinion)
-const OPINION_STEPS: [number, string][] = [[66, '#4B463E'], [58, '#6E675C'], [50, '#938B7E'], [42, '#B8B1A5'], [35, '#D8D3CA'], [0, '#EFECE6']];
-// 여론 값 → 색
-export const opinionColor = (v: number) => OPINION_STEPS.find(([t]) => v >= t)![1];
+// 여론 값 → 색 (지도 '여론' 모드와 같은 5단계, view/ramp.ts)
+export const opinionColor = (v: number) => inkOf(v, STEPS.opinion);
 
 // 여러 시군구를 값으로 칠한 작은 지도 (연말 결산 1월 ↔ 12월 비교, V-54)
 // fill = 시군구 ID → 색, marks = 번호를 붙일 시군구 [ID, 번호], home = 금 테두리로 그릴 내 지역

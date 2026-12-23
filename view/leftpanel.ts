@@ -13,6 +13,7 @@
 import type { Player } from '../core/progress';
 import type { Decision } from '../core/sim-types';
 import { fxChips } from './chips';
+import { traceOf } from '../core/traces'; // 선택지마다 지도 흔적 1종 (G-56 ③ · V-52)
 
 // 단순 실루엣 초상 (SVG, 먹색)
 const PORTRAIT = '<svg width="32" height="32" viewBox="0 0 30 30"><circle cx="15" cy="11" r="6" fill="currentColor"/><path d="M3 30c1-8 6-11 12-11s11 3 12 11z" fill="currentColor"/></svg>';
@@ -62,9 +63,10 @@ export function renderDecision(container: HTMLElement, decisions: Decision[], sp
         const picked = d.locked === o.id ? ' picked' : ''; // 고른 대응
         const fx = fxChips(o.fx, spreadOf(d)); // 숫자 칩 (얻는 것 = 테두리 / 대가 = 채움, 범위 + 오차 막대)
         const st = o.stance === 'fit' ? '<span class="st fit" title="내 기조와 맞음 → 신념 ↑, 지지 ×1.2">기조 ✓</span>' : o.stance === 'fit2' ? '<span class="st fit" title="보조 기조와 맞음 → 지지 ×1.1">보조 ✓</span>' : o.stance === 'clash' ? '<span class="st clash" title="내 기조와 어긋남 → 신념 ↓, 지지 ×0.8">기조 ✗</span>' : ''; // 기조 표시
+        const tr = traceOf(d, o); // 이 대응이 지도에 남길 흔적
         return `<button class="choice${picked}" data-opt="${o.id}" ${d.locked ? 'disabled' : ''}>
           <span class="no">${o.id === 'none' ? '–' : i + 1}</span>
-          <span class="txt"><b>${o.label}</b>${o.means && o.means !== '—' ? `<span class="means">${o.means}</span>` : ''}${st}
+          <span class="txt"><b>${o.label}</b>${o.means && o.means !== '—' ? `<span class="means">${o.means}</span>` : ''}${st}<span class="trace-chip t-${tr.kind}" title="지도 흔적: ${tr.label}">${tr.icon}</span>
             <span class="fx">${fx || `<span class="c">${o.hint}</span>`}</span></span>
           ${picked ? '<span class="stamp">결정</span>' : ''}
         </button>`; // 대응 한 줄 (고른 것에는 인주 도장)

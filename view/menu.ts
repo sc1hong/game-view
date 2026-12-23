@@ -4,6 +4,9 @@
 // ※ 2단계에서는 자리만: 누르면 "준비 중" 알림만 뜬다. 항목은 기능이 생기면 채운다
 // ─────────────────────────────────────────────
 
+// 색 5단계 (범례 칸 · 칸 경계의 문턱 숫자)
+import { INK5, STEPS } from './ramp';
+
 // 메뉴 항목 하나
 export interface MenuItem {
   id: string; // 구분용 ID
@@ -50,16 +53,15 @@ export function renderMenu(container: HTMLElement, items: MenuItem[], active: st
   });
 }
 
-// 지도 모드 범례 (C안: 모드 버튼 아래, 여론 = 중립 먹 단색 6단계, 내 선거구 = 금 테두리)
+// 지도 모드 범례 (C안: 모드 버튼 아래, 여론 · 사건 영향 = 중립 먹 단색 5단계 + 칸마다 범위 숫자, 내 선거구 = 금 테두리)
 const LEGENDS: Record<string, string> = {
   poll: '여론 지지', true: '진짜 민심 (조사한 곳만)', events: '최근 사건 영향', industry: '산업 · 항만 도시', // 모드별 범례 이름
 };
-const RAMP6 = ['#EFECE6', '#D8D3CA', '#B8B1A5', '#938B7E', '#6E675C', '#4B463E']; // map.ts RAMP_COLORS와 같은 6단계
 
 // 지도 모드 버튼 줄 그리기 (지도 위 오른쪽 구석 세로 배치, 좁은 화면에서는 아이콘만 · style.css)
 export function renderMapModes(container: HTMLElement, active: string, onClick: (id: string) => void): void {
   const legend = LEGENDS[active]
-    ? `<div class="legend"><span>${LEGENDS[active]}</span><span class="ramp">${(active === 'industry' ? ['#F7F5F0', '#2F4A6D'] : RAMP6).map((c) => `<i style="background:${c}"></i>`).join('')}</span><span class="mine-key"><i></i>내 지역</span></div>`
+    ? `<div class="legend"><span>${LEGENDS[active]}</span>${active === 'industry' ? `<span class="ramp">${['#F7F5F0', '#2F4A6D'].map((c, i) => `<i style="background:${c}" title="${i ? '있음' : '없음'}"></i>`).join('')}</span>` : `<span class="ramp five">${INK5.map((c, i) => `<i style="background:${c}">${i ? `<b>${(active === 'events' ? STEPS.heat : STEPS.opinion)[i - 1]}</b>` : ''}</i>`).join('')}</span>`}<span class="mine-key"><i></i>내 지역</span></div>`
     : ''; // 기본 모드에서는 범례 없음
   container.innerHTML = `<div class="modes">${MAP_MODES
     .map((m) => `<button class="mode-btn${m.id === active ? ' active' : ''}" data-id="${m.id}" title="${m.label}"><span class="mi">${m.icon}</span><span class="ml">${m.label}</span></button>`) // 아이콘 + 이름 버튼
