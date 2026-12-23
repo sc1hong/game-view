@@ -56,7 +56,7 @@ export interface MapView {
   setPreview(up: string[], down: string[]): void; // 선택지 미리보기 (V-43): 오를 시군구 ▲ 진한 먹 테두리 · 내릴 시군구 ▼ 빗금
   setRightInset(px: number, center: [number, number] | null): void; // 서랍에 가려진 오른쪽만큼 여백 주고, center를 남은 빈 곳 가운데로 부드럽게 이동 (V-42)
   setBasemap(kind: Basemap): void; // 배경 지도 바꾸기
-  onUnitClick(handler: (unitId: string, dongId: string | null) => void): void; // 시군구 클릭 시 실행할 함수 등록 (확대 시 읍면동 코드도)
+  onUnitClick(handler: (unitId: string, dongId: string | null, lngLat: [number, number]) => void): void; // 시군구 클릭 시 실행할 함수 등록 (확대 시 읍면동 코드도, 누른 자리 경위도)
 }
 
 // 지도 모드 색 종류: 여론(빨강~초록) / 열기(옅은 노랑~진한 주홍) / 범주(있음 · 없음)
@@ -64,7 +64,8 @@ export type Ramp = 'opinion' | 'heat' | 'category';
 
 // 지도 위 표시 하나 (사업 = 쪽빛 원, 현수막 = 시위 · 민원)
 export interface MapMarker {
-  kind: 'project' | 'banner' | 'event' | 'pv-up' | 'pv-down'; // 종류 (event = 사건 '!' · 누르면 기사 / pv = 미리보기 ▲▼)
+  kind: 'project' | 'banner' | 'event' | 'pv-up' | 'pv-down' | 'fac-pin' | 'fac-build' | 'fac-done'; // 종류 (event = 사건 '!' · 누르면 기사 / pv = 미리보기 ▲▼ / fac = 시설: 고른 자리 · 공사 중 · 완공)
+  sub?: string; // 작은 글 (공사 중 시설의 남은 턴 등)
   lngLat: [number, number]; // 위치
   text: string; // 글자 (사업 = 한 글자, 현수막 = 짧은 구호)
   title?: string; // 마우스를 올리면 보이는 설명
@@ -398,6 +399,7 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
         const el = document.createElement('div'); // 표시용 HTML 상자
         el.className = `mk-${mk.kind}`; // 사업 = 쪽빛 핀 · 현수막 · 사건 '!' · 미리보기 ▲▼ (style.css)
         el.textContent = mk.text; // 글자
+        if (mk.sub) { const s = document.createElement('small'); s.textContent = mk.sub; el.appendChild(s); } // 작은 글 (남은 턴)
         if (mk.title) el.title = mk.title; // 마우스 올리면 설명
         if (mk.onClick) el.addEventListener('click', (ev) => { ev.stopPropagation(); mk.onClick!(); }); // 누르면 실행 (지도 클릭으로 번지지 않게)
         return new maplibregl.Marker({ element: el }).setLngLat(mk.lngLat).addTo(map); // 지도에 붙이기
@@ -455,7 +457,7 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
       map.on('click', 'units-fill', (e) => {
         const id = e.features?.[0]?.properties?.id; // 클릭한 시군구 코드 꺼내기
         const dong = map.getZoom() >= 9.5 ? map.queryRenderedFeatures(e.point, { layers: ['dongs-fill'] })[0]?.properties?.id : null; // 크게 확대했으면 읍면동도
-        if (typeof id === 'string') handler(id, typeof dong === 'string' ? dong : null); // 코드가 있으면 등록된 함수 실행
+        if (typeof id === 'string') handler(id, typeof dong === 'string' ? dong : null, [e.lngLat.lng, e.lngLat.lat]); // 코드가 있으면 등록된 함수 실행 (누른 자리도)
       });
     },
   };

@@ -179,11 +179,12 @@ export function resolveDecision(sim: Sim, ctx: SimContext, decisionId: string, o
 }
 
 // 시설 카드로 위치를 골랐을 때 → 입지 결정 안건 만들기
-export function siteFacility(sim: Sim, ctx: SimContext, facilityId: string, unit: string): Decision | null {
+// at = 지도에서 누른 정확한 자리 (경도, 위도) — 시설 아이콘을 그 자리에 찍음
+export function siteFacility(sim: Sim, ctx: SimContext, facilityId: string, unit: string, at?: [number, number]): Decision | null {
   if (sim.agendaUsed || sim.sitedFacilities.includes(facilityId)) return null; // 이번 턴 의제를 이미 썼거나 같은 시설
   sim.agendaUsed = true; // 시설 배치도 "내가 꺼낸 의제" 1개로 셈
   sim.playedCard = facilityId; // 낸 카드
-  return startSiting(sim, ctx, facilityId, unit); // 안건 만들기
+  return startSiting(sim, ctx, facilityId, unit, at); // 안건 만들기
 }
 
 // 정책의 지역별 효과 (태그마다 다르게): 이기는 지역 · 지는 지역이 생김

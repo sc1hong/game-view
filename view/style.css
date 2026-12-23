@@ -535,3 +535,11 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 .pp-done { display: block; margin-top: 4px; color: var(--meok3); } /* 이미 결정함 */
 .pp-empty { grid-column: 1 / -1; padding: 24px 0; text-align: center; } /* 빈 면 */
 @media (max-width: 640px) { .pp-body { grid-template-columns: 1fr; } } /* 좁은 화면 = 1단 */
+
+/* 시설 표시: 고른 자리 · 공사 중 · 완공 (G-56 '몇 년 = 아이콘, 쌓여서 남음') */
+.mk-fac-pin, .mk-fac-build, .mk-fac-done { position: relative; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 16px; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: default; } /* 시설 아이콘 공통 */
+.mk-fac-pin { background: rgba(255,255,255,.9); border: 2px dashed var(--inju); animation: fac-pulse 1.2s ease-in-out infinite; } /* 후보지 = 인주 점선 + 깜빡임 */
+.mk-fac-build { background: #fff; border: 2.5px solid var(--jok); } /* 공사 중 = 쪽빛 테두리 */
+.mk-fac-build small { position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%); padding: 0 4px; border-radius: 6px; background: var(--jok); color: #fff; font: 700 9px var(--font-body); white-space: nowrap; } /* 남은 턴 */
+.mk-fac-done { background: #fff; border: 2.5px solid var(--meok); } /* 완공 = 먹 테두리 (계속 남음) */
+@keyframes fac-pulse { 50% { box-shadow: 0 0 0 6px rgba(200,64,47,.25); } } /* 지도 표시는 transform으로 위치를 잡으므로 그림자만 깜빡임 */

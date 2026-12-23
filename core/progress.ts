@@ -32,6 +32,7 @@ export interface Project {
   turnsLeft: number; // 남은 턴
   risk: boolean; // 위험 신호 (님비 · 예산 부족 등, 정확한 확률은 숨김)
   facility?: string; // 시설 카드로 시작한 사업이면 시설 ID (완공 시 시설 효과 발동)
+  at?: [number, number]; // 시설을 놓은 정확한 자리 (경도, 위도) — 지도에서 누른 곳 (없으면 시군구 가운데)
 }
 
 // 안건 · 법안 (표결 일정)

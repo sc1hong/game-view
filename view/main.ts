@@ -87,6 +87,7 @@ async function start() {
   let selectedUnit: string | null = null; // 선택한 시군구
   let selectedDong: string | null = null; // 선택한 읍면동 (크게 확대했을 때)
   let picking: string | null = null; // 위치를 고르는 중인 시설 ID
+  let pickAt: [number, number] | null = null; // 시설 고르는 중 지도에서 누른 자리 (경도, 위도)
   let mapReady = false; // 지도 준비 완료 여부
   let zoom = 5.5; // 지금 확대 단계
   let dongLayer: DongLayer | null = null; // 읍면동 데이터 (확대하면 불러옴)
@@ -155,7 +156,10 @@ async function start() {
   function markers(): MapMarker[] {
     const list: MapMarker[] = sim.progress.projects
       .filter((p) => unitPos.has(p.unit)) // 위치를 아는 사업만
-      .map((p) => ({ kind: 'project', lngLat: unitPos.get(p.unit)!, text: p.name.slice(0, 1), title: `${p.name} · ${p.turnsLeft}턴 남음` })); // 사업 이름 첫 글자
+      .map((p) => { const f = p.facility ? findFacility(p.facility) : null; return f ? { kind: 'fac-build' as const, lngLat: p.at ?? unitPos.get(p.unit)!, text: f.icon, sub: `${p.turnsLeft}턴`, title: `${p.name} · 공사 중 · ${p.turnsLeft}턴 남음` } : { kind: 'project' as const, lngLat: unitPos.get(p.unit)!, text: p.name.slice(0, 1), title: `${p.name} · ${p.turnsLeft}턴 남음` }; }); // 시설 = 아이콘 + 남은 턴 (놓은 자리) · 그 밖 사업 = 이름 첫 글자
+    (sim.built ?? []).forEach((b) => { const f = findFacility(b.facility); if (f && (b.at || unitPos.has(b.unit))) list.push({ kind: 'fac-done', lngLat: b.at ?? unitPos.get(b.unit)!, text: f.icon, title: `${f.name} (${world.unit(b.unit)?.name ?? ''}) · 완공` }); }); // 완공 시설 = 계속 남는 아이콘
+    sim.decisions.filter((d) => d.kind === 'siting' && !d.locked && d.data?.facility).forEach((d) => { const f = findFacility(d.data!.facility)!; const at = d.data!.at ? (d.data!.at.split(',').map(Number) as [number, number]) : unitPos.get(d.unit!); if (at) list.push({ kind: 'fac-pin', lngLat: at, text: f.icon, title: `${f.name} 후보지 — 왼쪽 결재에서 입지 방식을 고르세요` }); }); // 입지 결재 대기 = 점선 핀
+    if (picking && pickAt && selectedUnit) list.push({ kind: 'fac-pin', lngLat: pickAt, text: findFacility(picking)!.icon, title: '여기에 설치하려면 선택 상자의 "여기에 설치"' }); // 고르는 중 = 누른 자리에 점선 핀
     const hot = world.unitIds.filter((u) => sim.opinion[u].impact >= 60).slice(0, 8); // 사건 영향이 큰 곳 최대 8곳
     hot.forEach((u) => list.push({ kind: 'banner', lngLat: unitPos.get(u)!, text: '반대!', title: `${world.unit(u)!.fullName}: 최근 사건` })); // 현수막
     sim.decisions.filter((d) => !d.locked && d.unit && unitPos.has(d.unit)).forEach((d) => list.push({ kind: 'event', lngLat: unitPos.get(d.unit!)!, text: '!', title: `${d.title} (눌러서 기사 보기)`, onClick: () => showArticle(d) })); // 사건 '!' (V-44)
@@ -315,6 +319,8 @@ async function start() {
 
   // 시설 카드: 위치 고르기 모드 켜기 / 끄기
   function onFacility(id: string) {
+    if (sim.agendaUsed && picking !== id) { toast('이번 분기에는 이미 카드를 냈습니다 (의제 · 시설 합쳐 분기당 1장). 다음 분기에 놓을 수 있어요.'); return; } // 미리 알려 주기 (위치까지 고른 뒤 막히지 않게)
+    pickAt = null; // 누른 자리 초기화
     picking = picking === id ? null : id; // 토글
     if (picking) toast(`${findFacility(id)!.name}: 지도에서 시군구를 누른 뒤 "여기에 설치"를 누르세요. 주홍 점선 = 피해 범위`); // 안내
     refresh(); // 화면 갱신
@@ -323,8 +329,8 @@ async function start() {
   // 선택 상자의 "여기에 설치"
   function place_(unit: string) {
     if (!picking) return; // 고르는 중이 아니면 무시
-    const d = siteFacility(sim, ctx, picking, unit); // 입지 안건 만들기 (core)
-    picking = null; // 고르기 끝
+    const d = siteFacility(sim, ctx, picking, unit, pickAt && unit === selectedUnit ? pickAt : undefined); // 입지 안건 만들기 (core, 누른 자리 함께)
+    picking = null; pickAt = null; // 고르기 끝
     toast(d ? '입지 결정 방식을 왼쪽 결재 안건에서 고르세요.' : '이번 턴에는 이미 의제를 꺼냈다 (턴당 1장).'); // 안내
     refresh(); // 화면 갱신
   }
@@ -430,7 +436,8 @@ async function start() {
   });
 
   // 시군구 클릭: 선택 (같은 곳을 다시 누르면 해제, 크게 확대했으면 읍면동도)
-  mapView.onUnitClick((id, dong) => {
+  mapView.onUnitClick((id, dong, at) => {
+    if (picking) pickAt = at; // 시설 고르는 중이면 누른 자리 기억 → 바로 핀 (임시)
     if (selectedUnit === id && selectedDong === dong && !picking) { selectedUnit = null; selectedDong = null; } // 같은 곳 → 해제
     else { selectedUnit = id; selectedDong = dong; } // 새로 선택
     refresh(); // 화면 갱신

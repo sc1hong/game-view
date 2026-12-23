@@ -95,6 +95,7 @@ export interface Sim {
   missStreak?: number; // 연간 목표 연속 미달 횟수 (2 이상 = 공천 위험)
   yearStart?: YearStart; // 올해 1분기 시작 사진 (연말 비교용)
   yearReport?: YearReport | null; // 가장 최근 연말 성적표
+  built?: { facility: string; unit: string; at?: [number, number]; turn: number }[]; // 완공된 시설 (지도에 아이콘으로 계속 남음, G-56 '몇 년 = 아이콘')
 }
 
 // 내 지역 기록: 턴마다 한 칸씩 (배열 끝 = 가장 최근)
