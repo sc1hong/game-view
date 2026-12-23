@@ -201,10 +201,6 @@ button { font: inherit; color: inherit; }
 
 /* ===== 카드 손패 (지도 아래 가운데, 부채꼴) ===== */
 #hand { position: absolute; left: 50%; bottom: 0; z-index: 4; transform: translateX(-50%); display: flex; align-items: flex-end; pointer-events: none; transition: left .28s ease; }
-.hand-gap { width: 24px; }
-.hand-info { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); white-space: nowrap; padding: 4px 12px; border-radius: 12px; background: var(--frame); color: var(--on-frame); font-size: 12px; pointer-events: none; } /* 손패 위 안내 */
-.hand-info b { color: var(--gold); }
-#hand.submitted .hand-info { background: var(--on-frame); color: var(--meok); }
 .pcard {
   pointer-events: auto; position: relative; width: 148px; height: 216px; margin: 0 -14px; padding: 0;
   display: flex; flex-direction: column; overflow: hidden; text-align: left; cursor: pointer;
@@ -213,21 +209,11 @@ button { font: inherit; color: inherit; }
 }
 .pcard:hover { transform: rotate(0deg) translateY(-6px); box-shadow: 0 10px 24px rgba(20,18,15,.3); z-index: 10; } /* 들어 올림 */
 .pcard .ct { display: flex; justify-content: space-between; padding: 6px 10px; background: var(--frame); color: var(--on-frame-2); font-size: 12px; } /* 카드 머리 = 먹 띠 */
-.pcard .ct .tag-new { padding: 0 6px; border-radius: 3px; background: var(--on-frame); color: var(--frame); font-weight: 700; } /* '새' */
 .pcard .art { height: 58px; display: grid; place-items: center; border-bottom: 1px solid var(--line); background: #F1EDE4; font-size: 26px; }
 .pcard .cn { padding: 8px 10px 3px; font: 700 15px var(--font-title); line-height: 1.3; }
 .pcard .cd { padding: 0 10px; font-size: 12px; line-height: 1.45; color: var(--meok2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } /* 설명은 2줄까지 (칩이 2줄이 돼도 겹치지 않게) */
 .pcard .cc { margin-top: auto; padding: 4px 10px 10px; row-gap: 6px; } /* 칩은 카드 아래쪽에 붙임 */
-.pcard .cc s { color: var(--meok3); font-weight: 400; margin-right: 2px; } /* 시의성 감소: 원래 값 */
-.pcard .cc .down { font-size: 11px; margin-left: 1px; }
-.pcard.fresh { background: #fff; } /* 새 카드: 흰 종이 */
-.pcard.aged { background: #EFE4C8; } .pcard.aged .art { background: #E6D8B6; } /* 묵음: 누런 종이 */
-.pcard.aged::after { content: ''; position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; background: linear-gradient(135deg, #EFE4C8 50%, #D9C9A2 50%); box-shadow: -1px -1px 2px rgba(0,0,0,.12); } /* 모서리 접힘 */
-.pcard .age { position: absolute; right: 8px; top: 34px; padding: 0 4px; border: 1.5px solid var(--meok2); border-radius: 3px; background: rgba(255,255,255,.4); color: var(--meok2); font: 700 10.5px var(--font-body); transform: rotate(8deg); } /* 'N턴 전' 도장 */
-.pcard.played, .pcard.picking { transform: rotate(0deg) translateY(-6px); box-shadow: 0 10px 24px rgba(20,18,15,.3); z-index: 11; }
-.pcard.picking { outline: 2px solid var(--meok); }
 .pcard .stamp { top: 62px; right: 10px; margin-top: 0; width: 48px; height: 48px; font-size: 13px; }
-#hand.submitted .pcard:not(.played) { filter: grayscale(1); opacity: .45; pointer-events: none; } /* 잠김: 나머지 흐림 */
 
 /* ===== 진행 서랍 (V-42) ===== */
 #right {
@@ -567,3 +553,22 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 .trace-chip.t-spread, .trace-chip.t-banner { color: var(--inju); border-color: #E9C9C2; } /* 번짐 · 현수막 = 인주 */
 .mk-trace { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: rgba(251,248,241,.95); border: 2px solid var(--meok); font-size: 17px; pointer-events: none; animation: trace-fade 4.5s ease-out forwards; } /* 지도 흔적 (위치 transform을 건드리지 않게 opacity · 그림자만) */
 @keyframes trace-fade { 0% { opacity: 0; box-shadow: 0 0 0 0 rgba(43,42,39,.5); } 10% { opacity: 1; } 40% { box-shadow: 0 0 0 16px rgba(43,42,39,0); } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 올해의 과제 (매년 1분기 가운데 창 + 지도 아래 띠, sjlee 2026-12-23) */
+.modal.plan-modal { width: min(980px, 96vw); max-height: 94vh; } /* 가운데 창 */
+.plan-modal h3 { margin: 6px 0 8px; font-size: 15px; } /* 칸 제목 */
+.plan-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; } /* 카드 줄 */
+.pcard.plan-card { --tilt: 0deg; margin: 0; transform: none; width: 178px; height: 214px; } .pcard.plan-card .ct { gap: 6px; white-space: nowrap; } /* 창 안 카드는 똑바로, 전부 보이게 */
+.pcard.plan-card:hover { transform: translateY(-3px); }
+.pcard.plan-card.on { outline: 3px solid var(--meok); transform: translateY(-3px); box-shadow: 0 10px 24px rgba(20,18,15,.3); } /* 고른 카드 */
+.pcard.plan-card:disabled { opacity: .45; cursor: not-allowed; } /* 자금 부족 */
+.pcard .ct .rel { padding: 0 5px; border-radius: 3px; font-weight: 700; } /* 기조 관계 배지 */
+.rel-main .ct .rel { background: var(--gold); color: var(--frame); } .rel-second .ct .rel { background: var(--on-frame); color: var(--frame); } /* 주 = 금 · 보조 = 흰 */
+.rel-rival .ct .rel { background: var(--inju); color: #fff; } .rel-other .ct .rel { color: var(--on-frame-2); } /* 반대 = 인주 · 그 밖 = 흐림 */
+.plan-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; } /* 버튼 줄 */
+.plan-foot button { padding: 9px 18px; border-radius: 6px; border: 1px solid var(--meok); background: #fff; cursor: pointer; font-size: 14px; }
+.plan-foot .plan-go { background: var(--meok); color: #fff; font-weight: 700; } .plan-foot .plan-go:disabled { opacity: .4; cursor: default; }
+.planbar { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 6px 12px; border-radius: 18px; background: rgba(38,37,33,.92); color: var(--on-frame); font-size: 12.5px; box-shadow: var(--shadow); } /* 지도 아래 띠 */
+.planbar .pb-title { color: var(--gold); } .planbar .pb-item small { color: var(--on-frame-2); margin-left: 3px; } .planbar .muted { color: var(--on-frame-2); }
+.planbar .pb-place { padding: 3px 10px; border-radius: 12px; border: 1px solid var(--gold); background: transparent; color: var(--on-frame); cursor: pointer; font-size: 12.5px; } /* 위치 정하기 */
+.planbar .pb-place.on { background: var(--gold); color: var(--frame); }

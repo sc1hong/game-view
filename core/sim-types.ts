@@ -13,6 +13,7 @@ import type { TradeState } from './trade';
 import type { Effect } from './catalog';
 import type { RegionStats } from './regionstats';
 import type { YearStart, YearReport } from './yearend';
+import type { YearPlan } from './yearplan';
 
 // 결정 패널의 선택지 하나
 export interface DecisionOption {
@@ -74,17 +75,13 @@ export interface Sim {
   forced: number; // 시설 강행 이력 (쌓이면 다음 시설이 더 어려움)
   needs: Record<string, number>; // 시설 수요 (0~100, 100이 넘으면 대란)
   trade: TradeState; // 세계 무역
-  queuedPolicy: string | null; // 이번 턴에 낸 정책 카드 (다음 턴 버튼을 누를 때 실행)
   sitedFacilities: string[]; // 이번 턴에 이미 배치를 시도한 시설 (한 턴에 같은 시설 한 번)
   stance: string; // 내 주 기조 (G-42)
   stance2: string | null; // 내 보조 기조 (없으면 null)
   origin: string; // 내 출신 (시작 화면)
-  agendaUsed: boolean; // 이번 턴에 의제(기조 의제 · 시설)를 이미 꺼냈는지 (턴당 1개, G-41 ⑦)
-  queuedProfile: string | null; // 이번 턴 의제의 지역별 효과 표 이름
   pendingNews: string[]; // 다음 턴 아침 신문에 실릴 이번 턴 결정 결과 (G-41: 결과는 다음 턴 아침 신문)
-  hand: HandCard[]; // 손패: 먼저 꺼내는 의제 카드 (최대 3장, 매 턴 1장 보충)
-  playedCard: string | null; // 이번 턴에 낸 카드 ID (의제 또는 시설)
-  queuedScale: number; // 이번 턴 의제 효과 배율 (오래 묵은 카드는 시의성이 떨어져 작아짐)
+  hand: HandCard[]; // 올해의 과제 후보 의제 카드 (매년 1분기 3장, 고르면 사라짐)
+  yearPlan?: YearPlan; // 올해의 과제 (정책 · 시설, core/yearplan.ts)
   track: HomeTrack; // 내 지역 기록 (V-46 지역 현황: 6턴 꺾은선 · 내 기여분)
   seed: number; // 이 판의 시드 (G-54: 같은 시드 + 같은 선택 = 같은 판)
   rngState: number; // 시드 난수의 지금 상태 (저장하면 이어서 같은 난수가 나옴)

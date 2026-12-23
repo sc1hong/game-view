@@ -75,7 +75,7 @@ export function renderDecision(container: HTMLElement, decisions: Decision[], sp
 
   // 안건 내용
   const body = !d
-    ? '<p class="decision-desc">이번 턴 결재할 안건이 없습니다. 지도 아래 카드에서 의제를 하나 꺼내거나 <b>다음 분기 ▶</b></p>'
+    ? '<p class="decision-desc">이번 분기 결재할 안건이 없습니다. <b>다음 분기 ▶</b></p>'
     : `${tabs}${SCENE}
        <span class="kind-chip">${d.icon ?? '📋'} ${d.severity && d.severity > 1 ? '<span class="inju">커진 사건</span>' : ''}</span>
        <b class="serif decision-title">${d.title}</b>

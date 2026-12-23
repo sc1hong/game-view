@@ -23,6 +23,7 @@ import { startYear, closeYear } from './yearend';
 import { findAgenda, findOrigin, findStance, STANCES } from './stances';
 import { initRegionStats, stepRegionStats } from './regionstats';
 import { mulberry32, newSeed } from './rng';
+import { dealPlanCards, PLAN_SCALE } from './yearplan';
 
 // 이 판의 다음 난수 (시드 난수: 상태를 sim에 저장하므로 저장 · 불러오기 뒤에도 이어짐)
 export function nextRandom(sim: Sim): number {
@@ -31,23 +32,7 @@ export function nextRandom(sim: Sim): number {
   return r.value; // 0~1
 }
 
-// 손패 규칙 (G-41 ⑦): 최대 3장 · 매 턴 1장 보충 · 묵을수록 효과 감소 (한 턴에 15%씩, 최저 50%)
-export const HAND_MAX = 3;
-export const freshness = (age: number) => Math.max(0.5, 1 - age * 0.15);
-
-// 손패에 카드 1장 보충: 75% 주 기조 · 15% 보조 기조(있으면) · 10% 그 밖의 기조
-function drawCard(sim: Sim, random: () => number): void {
-  if (sim.hand.length >= HAND_MAX) return; // 손이 꽉 참
-  const mine = findStance(sim.stance)?.agendas ?? []; // 내 기조 의제
-  const second = sim.stance2 ? findStance(sim.stance2)?.agendas ?? [] : []; // 보조 기조 의제
-  const others = STANCES.filter((s) => s.id !== sim.stance && s.id !== sim.stance2).flatMap((s) => s.agendas); // 그 밖의 기조 의제
-  const inHand = new Set(sim.hand.map((c) => c.agenda)); // 이미 든 카드
-  const r = random(); // 0~1
-  const src = r < 0.75 ? mine : r < 0.9 && second.length ? second : others; // 뽑을 곳 고르기
-  const pool = src.filter((a) => !inHand.has(a.id)); // 이미 든 카드 빼기
-  const from = pool.length ? pool : [...mine, ...second, ...others].filter((a) => !inHand.has(a.id)); // 비었으면 전체에서
-  if (from.length) sim.hand.push({ agenda: from[Math.floor(random() * from.length)].id, age: 0 }); // 1장 추가
-}
+// 의제 카드: 매년 1분기 '올해의 과제'로 정함 (core/yearplan.ts)
 
 // 숫자를 0 ~ 100 사이로 자르는 도구
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
@@ -74,17 +59,12 @@ export function createSim(ctx: SimContext, setup: SimSetup, seed: number = newSe
     forced: 0, // 강행 이력
     needs: Object.fromEntries(Object.keys(NEED_LABELS).map((k) => [k, 30 + Math.floor(random() * 30)])), // 시설 수요 30~59에서 시작
     trade: initTrade(), // 세계 무역
-    queuedPolicy: null, // 이번 턴 낸 카드
     sitedFacilities: [], // 이번 턴 배치한 시설
     stance: setup.stance, // 주 기조
     stance2: setup.stance2, // 보조 기조
     origin: setup.origin, // 출신
-    agendaUsed: false, // 이번 턴 의제 사용 여부
-    queuedProfile: null, // 이번 턴 의제의 지역 효과 표
     pendingNews: [], // 다음 턴 아침 신문
-    hand: [], // 손패
-    playedCard: null, // 이번 턴 낸 카드
-    queuedScale: 1, // 의제 효과 배율
+    hand: [], // 올해의 과제 후보 카드 (매년 1분기 3장)
     track: { poll: [], truth: [], impact: [], mine: [], mineNow: 0, unit: '', stats: [], spent: [], fundsAtStart: 0 }, // 내 지역 기록
   };
   sim.rngState = early; // 만드는 동안 쓴 난수 상태를 이어받음
@@ -113,7 +93,7 @@ export function createSim(ctx: SimContext, setup: SimSetup, seed: number = newSe
   }
   record(sim.chronicle, { turn: 1, kind: 'event', causes: [], text: `${sim.progress.player.name}, ${sim.progress.player.title}로 첫 임기를 시작했다. 기조: ${findStance(setup.stance)?.name ?? ''}${setup.stance2 ? ` (보조: ${findStance(setup.stance2)?.name})` : ''}` }); // 첫 기록
   spawnIssues(sim, ctx, random, 2); // 첫 턴 사건 2개
-  for (let i = 0; i < HAND_MAX; i++) drawCard(sim, random); // 손패 3장
+  dealPlanCards(sim, random); // 1년차 올해의 과제 후보 3장
   recordTrack(sim, ctx, random); // 첫 기록
   startYear(sim, ctx); // 1년차 1월 사진 (연말 비교용, G-57)
   return sim; // 시작 상태 반환
@@ -140,26 +120,6 @@ export function recordTrack(sim: Sim, ctx: SimContext, random: () => number, don
 // 내 지지율 = 내 영역 여론조사 평균
 export const mySupport = (sim: Sim) => averagePoll(sim.opinion, sim.progress.player.homeUnits);
 
-// 기조 의제 꺼내기 (G-41 ⑦: 턴당 1개, 시설 배치와 합쳐서 1개. 고르면 잠김). 반환: 알림
-export function playAgenda(sim: Sim, id: string): string {
-  if (sim.agendaUsed) return '이번 턴에는 이미 의제를 꺼냈다.'; // 턴당 1개
-  const card = sim.hand.find((c) => c.agenda === id); // 손에 든 카드인지
-  const a = findAgenda(id); // 의제
-  if (!a || !card) return ''; // 없는 의제
-  if (sim.progress.player.funds < a.cost) return '자금이 부족하다.'; // 자금 부족
-  sim.progress.player.funds -= a.cost; // 비용
-  sim.queuedPolicy = a.policy; // 나라 지표 효과 (다음 턴에 실행)
-  sim.queuedProfile = a.profile; // 지역별 효과 표
-  sim.agendaUsed = true; // 이번 턴 의제 사용
-  sim.playedCard = id; // 낸 카드 (잠김)
-  sim.queuedScale = freshness(card.age); // 시의성 반영
-  sim.hand = sim.hand.filter((c) => c !== card); // 손에서 빼기
-  sim.progress.player.belief = clamp(sim.progress.player.belief + 2); // 기조 의제 → 신념 ↑
-  record(sim.chronicle, { turn: sim.nation.turn, kind: 'policy', causes: [], text: `의제 「${a.name}」를 꺼냈다.` }); // 연대기
-  sim.pendingNews.push(`어제 의제: 「${a.name}」 제안`); // 아침 신문
-  return `의제 「${a.name}」 — 다음 턴에 효과`; // 알림
-}
-
 // 여론조사 의뢰: 그 시군구의 진짜 민심이 보이게 됨 (자금 사용)
 export function surveyUnit(sim: Sim, unit: string): string {
   if (sim.opinion[unit]?.surveyed) return '이미 조사한 지역이다.'; // 중복
@@ -178,12 +138,12 @@ export function resolveDecision(sim: Sim, ctx: SimContext, decisionId: string, o
   return d.kind === 'siting' ? resolveSiting(sim, ctx, d, optionId, random) : resolveEventDecision(sim, ctx, d, optionId, random); // 종류별 처리
 }
 
-// 시설 카드로 위치를 골랐을 때 → 입지 결정 안건 만들기
+// 올해 설치할 시설의 위치를 골랐을 때 → 입지 결정 안건 만들기
 // at = 지도에서 누른 정확한 자리 (경도, 위도) — 시설 아이콘을 그 자리에 찍음
 export function siteFacility(sim: Sim, ctx: SimContext, facilityId: string, unit: string, at?: [number, number]): Decision | null {
-  if (sim.agendaUsed || sim.sitedFacilities.includes(facilityId)) return null; // 이번 턴 의제를 이미 썼거나 같은 시설
-  sim.agendaUsed = true; // 시설 배치도 "내가 꺼낸 의제" 1개로 셈
-  sim.playedCard = facilityId; // 낸 카드
+  const plan = sim.yearPlan; // 올해의 과제
+  if (!plan || plan.facility !== facilityId || plan.placed) return null; // 올해 설치하기로 정한 시설만, 한 번
+  plan.placed = true; // 위치 정함
   return startSiting(sim, ctx, facilityId, unit, at); // 안건 만들기
 }
 
@@ -207,12 +167,16 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
   for (const d of sim.decisions.filter((x) => x.kind !== 'issue' && !x.locked)) msgs.push(...resolveDecision(sim, ctx, d.id, d.options[d.options.length - 1].id, random)); // 미룸 · 포기 · 방관
   sim.decisions = sim.decisions.filter((x) => !x.locked); // 결정한 안건은 치우기 (남는 것 = 커진 사건)
 
-  // 1) 정책 카드 실행
-  const policy = sim.queuedPolicy ? findPolicy(sim.queuedPolicy) : null; // 낸 카드
-  const pEntry = policy ? record(sim.chronicle, { turn, kind: 'policy', causes: [], text: `의제 효과: 「${policy.name}」 방향` }) : null; // 연대기
-  if (policy && pEntry) applyRegionalPolicy(sim, ctx, sim.queuedProfile ?? policy.id, pEntry.id, sim.queuedScale); // 지역별 효과 (의제의 효과 표 × 시의성)
+  // 1) 올해의 정책 (네 분기에 나눠서 효과, core/yearplan.ts)
+  const plan = sim.yearPlan; // 올해의 과제
+  const pa = plan?.agenda && plan.quartersLeft > 0 ? findAgenda(plan.agenda) : null; // 효과가 남은 의제
+  const policy = pa ? findPolicy(pa.policy) : null; // 나라 정책 방향
+  const firstQuarter = !!pa && plan!.quartersLeft === 4; // 첫 분기 (나라 지표 · 국경 변화는 한 번만)
+  const pEntry = policy ? record(sim.chronicle, { turn, kind: 'policy', causes: [], text: `올해의 정책 효과: 「${pa!.name}」 (남은 분기 ${plan!.quartersLeft - 1})` }) : null; // 연대기
+  if (pa && policy && pEntry) applyRegionalPolicy(sim, ctx, pa.profile ?? policy.id, pEntry.id, PLAN_SCALE); // 지역별 효과 (분기마다 0.5배)
+  if (pa) plan!.quartersLeft--; // 한 분기 지남
   sim.repression = policy?.id === 'security' ? clamp(sim.repression + REPRESSION_PER_SECURITY) : clamp(sim.repression - 3); // 통제 강도 (안 쓰면 천천히 풀림)
-  const result = applyPolicy(sim.nation, sim.queuedPolicy, ctx.neighborsOf(sim.nation.owned), random); // 나라 지표 · 독립 · 재통합
+  const result = applyPolicy(sim.nation, firstQuarter ? pa!.policy : null, ctx.neighborsOf(sim.nation.owned), random); // 나라 지표 · 독립 · 재통합 (정책은 첫 분기에만)
   sim.nation = { ...result.state, local: sim.nation.local }; // 새 나라 상태 (지역 숨은 변수는 그대로)
   result.events.filter((e) => /독립|재통합|협상/.test(e)).forEach((e) => { msgs.push(e); record(sim.chronicle, { turn, kind: 'event', causes: pEntry ? [pEntry.id] : [], text: e, big: /독립/.test(e) }); }); // 국경 변화만 알림 · 기록
 
@@ -246,13 +210,6 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
   makeNews(sim, ctx, msgs, random); // 이번 턴 신문
   sim.news = [...sim.pendingNews.map((h) => ({ headline: h, small: false, section: 1 as const })), ...sim.news]; // 아침 신문 맨 위 = 지난 턴 결정 결과 (G-41)
   sim.pendingNews = []; // 비우기
-  sim.queuedPolicy = null; // 의제 비우기
-  sim.queuedProfile = null; // 의제 효과 표 비우기
-  sim.agendaUsed = false; // 다음 턴 의제 1개 다시 가능
-  sim.playedCard = null; // 낸 카드 비우기
-  sim.queuedScale = 1; // 배율 되돌리기
-  sim.hand.forEach((c) => c.age++); // 안 낸 카드는 묵음
-  drawCard(sim, random); // 1장 보충
   recordTrack(sim, ctx, random, adv.finished.filter((p) => sim.progress.player.homeUnits.includes(p.unit)).length); // 내 지역 기록 한 칸 (이 지역 완공 수 반영)
   sim.sitedFacilities = []; // 시설 배치 기록 비우기
   // 6) 연말 결산 (방금 끝난 턴이 4분기였으면, G-57)
@@ -260,6 +217,7 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
     const r = closeYear(sim, ctx, turn); // 성적표 · 보상 · 대가
     msgs.unshift(`📋 ${r.year}년차 결산 — ${r.goal.met ? '목표 달성' : '목표 미달'}${r.risk ? ' · 공천 위험' : ''} · ${yearOf(sim.nation.turn)}년차 시작`); // 알림
     startYear(sim, ctx); // 새해 1월 사진
+    dealPlanCards(sim, random); // 새해 올해의 과제 후보 3장
   }
   return msgs; // 알림 반환
 }
