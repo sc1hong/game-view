@@ -84,7 +84,7 @@ button { font: inherit; color: inherit; }
 .menu-btn { position: relative; width: 42px; height: 42px; border: 0; border-radius: 10px; background: none; color: var(--on-frame-2); cursor: pointer; font: 700 var(--t-m) var(--font-title); }
 .menu-btn:hover { background: var(--frame-2); color: var(--on-frame); }
 .menu-btn.active { background: var(--frame-2); color: #fff; }
-.menu-btn.active::before { content: ''; position: absolute; left: calc((var(--rail-w) - 42px) / -2); top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--gold); } /* 지금 메뉴 = 금색 막대 */
+.menu-btn.active::before { content: ''; position: absolute; left: calc((var(--rail-w) - 42px) / -2); top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--on-frame); } /* 지금 메뉴 = 밝은 막대 (금은 내 것 표식에만, 시각 가지 금색 규칙) */
 .badge { position: absolute; right: 1px; top: 1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--on-frame); color: var(--meok); font: 700 var(--t-xs)/17px var(--font-body); text-align: center; border: 2px solid var(--frame); box-sizing: content-box; } /* 숫자 배지 */
 .menu-btn[data-id="complaints"] { margin-top: auto; } /* 민원 = 맨 아래 */
 .menu-btn[data-id="complaints"] .badge { background: var(--inju); color: #fff; } /* 민원 배지만 주홍 */
@@ -135,7 +135,7 @@ button { font: inherit; color: inherit; }
 .choice .txt > b { font-weight: 700; margin-right: 6px; }
 .means { padding: 0 5px; border-radius: 3px; background: var(--hanji); color: var(--meok2); font-size: var(--t-xs); margin-right: 4px; } /* 대응 수단 */
 .st { padding: 0 5px; border-radius: 3px; font-size: var(--t-xs); } /* 기조 표시 */
-.st.fit { box-shadow: inset 0 0 0 1px var(--gold); color: var(--gold-text); } .st.clash { box-shadow: inset 0 0 0 1px var(--meok3); color: var(--meok2); }
+.st.fit { box-shadow: inset 0 0 0 1px var(--meok); color: var(--meok); background: #fff; } /* 기조 ✓ = 흰 바탕 먹 테두리 (UI 강조 = 먹) */ .st.clash { box-shadow: inset 0 0 0 1px var(--meok3); color: var(--meok2); }
 .choices.done .choice, .respond.done .choice { opacity: .45; pointer-events: none; } /* 잠김: 나머지 흐림 */
 .choices.done .choice.picked, .respond.done .choice.picked { opacity: 1; border-color: var(--meok); }
 .choice[disabled] { cursor: default; }
@@ -284,7 +284,7 @@ button { font: inherit; color: inherit; }
 .chr:hover { background: #F6F3EE; }
 .chr.big .chr-text { font-weight: 700; }
 .chr.chain { background: #F5ECD6; }
-.chr.focus { outline: 2px solid var(--gold); }
+.chr.focus { outline: 2px solid var(--meok); } /* 강조 = 먹 */
 .chr-turn { flex: none; width: 50px; color: var(--meok3); font-size: var(--t-xs); }
 .chr-kind { flex: none; padding: 0 5px; border-radius: 3px; background: var(--hanji2); font-size: var(--t-xs); }
 .k-seed { box-shadow: inset 0 0 0 1px var(--meok); background: none; }
@@ -418,7 +418,7 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 .tree-v { display: flex; flex-direction: column; align-items: center; padding: 16px 20px; }
 .tree-v .node { width: min(560px, 100%); padding: 8px 12px; border: 1px solid #CFC7B8; border-radius: 8px; background: #fff; font-size: var(--t-s); line-height: 1.45; }
 .tree-v .node small { display: block; font-size: var(--t-xs); color: var(--meok3); }
-.tree-v .node.focus { border: 2px solid var(--gold); } .tree-v .node.big { font-weight: 700; }
+.tree-v .node.focus { border: 2px solid var(--meok); } .tree-v .node.big { font-weight: 700; }
 .tree-v .edge.v { width: 0; height: 18px; border-left: 2px solid var(--meok); }
 
 /* 기사 화면 작은 지도 상자 (V-44): 사건 시군구 먹칠 */
@@ -468,7 +468,7 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 
 /* 턴 관문 버튼 (G-57) */
 .next-turn.locked { background: #8a857a; color: #f1eee7; cursor: not-allowed; } /* 결재가 남으면 잠김 (눌러도 안내만) */
-.next-turn.year:not(.locked) { background: #B08A2E; color: #1d1c19; } /* 연말 버튼 = 금색 */
+.next-turn.year:not(.locked) { font-weight: 800; } /* 연말 버튼 = 다음 분기 버튼과 같은 먹 주 버튼 (금은 내 것 표식에만) */
 
 /* 연말 결산 (V-54) */
 .modal.year-modal { width: min(980px, 96vw); max-height: 94vh; } /* 큰 창 */
@@ -567,15 +567,15 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 .pcard.plan-card.on { outline: 3px solid var(--meok); transform: translateY(-3px); box-shadow: 0 10px 24px rgba(20,18,15,.3); } /* 고른 카드 */
 .pcard.plan-card:disabled { opacity: .45; cursor: not-allowed; } /* 자금 부족 */
 .pcard .ct .rel { padding: 0 5px; border-radius: 3px; font-weight: 700; } /* 기조 관계 배지 */
-.rel-main .ct .rel { background: var(--gold); color: var(--frame); } .rel-second .ct .rel { background: var(--on-frame); color: var(--frame); } /* 주 = 금 · 보조 = 흰 */
+.rel-main .ct .rel { background: #fff; color: var(--meok); box-shadow: inset 0 0 0 1px var(--meok); } /* 주 기조 ✓ = 흰 바탕 · 먹 테두리 · 먹 글자 */ .rel-second .ct .rel { background: var(--on-frame); color: var(--frame); } /* 주 = 금 · 보조 = 흰 */
 .rel-rival .ct .rel { background: var(--inju); color: #fff; } .rel-other .ct .rel { color: var(--on-frame-2); } /* 반대 = 인주 · 그 밖 = 흐림 */
 .plan-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; } /* 버튼 줄 */
 .plan-foot button { padding: 9px 18px; border-radius: 6px; border: 1px solid var(--meok); background: #fff; cursor: pointer; font-size: var(--t-s); }
 .plan-foot .plan-go { background: var(--meok); color: #fff; font-weight: 700; } .plan-foot .plan-go:disabled { opacity: .4; cursor: default; }
 .planbar { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 6px 12px; border-radius: 18px; background: rgba(38,37,33,.92); color: var(--on-frame); font-size: var(--t-xs); box-shadow: var(--shadow); } /* 지도 아래 띠 */
-.planbar .pb-title { color: var(--gold); } .planbar .pb-item small { color: var(--on-frame-2); margin-left: 3px; } .planbar .muted { color: var(--on-frame-2); }
-.planbar .pb-place { padding: 3px 10px; border-radius: 12px; border: 1px solid var(--gold); background: transparent; color: var(--on-frame); cursor: pointer; font-size: var(--t-xs); } /* 위치 정하기 */
-.planbar .pb-place.on { background: var(--gold); color: var(--frame); }
+.planbar .pb-title { color: var(--on-frame); font-family: var(--font-title); } /* 과제 띠 제목 = 제목 글꼴 (금 아님) */ .planbar .pb-item small { color: var(--on-frame-2); margin-left: 3px; } .planbar .muted { color: var(--on-frame-2); }
+.planbar .pb-place { padding: 3px 10px; border-radius: 12px; border: 1px solid var(--on-frame-2); background: transparent; color: var(--on-frame); cursor: pointer; font-size: var(--t-xs); } /* 위치 정하기 */
+.planbar .pb-place.on { background: var(--on-frame); color: var(--frame); }
 
 /* 역 이름 풍선 (교통 층) */
 .station-pop .maplibregl-popup-content { padding: 4px 8px; border-radius: 6px; font-size: var(--t-xs); background: rgba(251,248,241,.97); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
@@ -605,10 +605,10 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 
 /* 위 띠 숫자 연출 (평가 round 1 · A7): 바뀌면 올라가는 숫자 + 색 깜빡임 (view/topbar.ts) */
 .top-stat b.chg { display: inline-block; border-radius: 4px; padding: 0 3px; margin: 0 -3px; }
-.top-stat b.chg.up { animation: stat-up 1.2s ease-out; } /* 오름 = 금색 */
-.top-stat b.chg.down { animation: stat-down 1.2s ease-out; } /* 내림 = 인주 */
-@keyframes stat-up { 0%, 30% { background: rgba(176,138,46,.55); color: #fff; } }
-@keyframes stat-down { 0%, 30% { background: rgba(200,64,47,.6); color: #fff; } }
+.top-stat b.chg.up { animation: stat-up 1.2s ease-out; } /* 오름 = 먹 진하게 */
+.top-stat b.chg.down { animation: stat-down 1.2s ease-out; } /* 내림 = 회색 */
+@keyframes stat-up { 0%, 35% { background: var(--on-frame); color: var(--meok); font-weight: 900; } } /* 오름 = 먹 진하게 + 굵게 잠깐 (초록 · 금 없이) */
+@keyframes stat-down { 0%, 35% { background: #8F8A80; color: #fff; } } /* 내림 = 회색 (빨강 없이) */
 @media (prefers-reduced-motion: reduce) { .modal-back.enter, .modal-back.enter > .modal, .modal-back.closing, .modal-back.closing > .modal, .top-stat b.chg, .brief { animation-duration: .01s !important; } } /* 움직임 줄이기 설정 존중 */
 
 /* 측근의 나무 탭 · 지난 길 돌아보기 (V-47 시안, 먹 · 회색만) */
