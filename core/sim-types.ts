@@ -15,6 +15,7 @@ import type { RegionStats } from './regionstats';
 import type { YearStart, YearReport } from './yearend';
 import type { YearPlan } from './yearplan';
 import type { TransitEdit } from './transit';
+import type { Prediction } from './predict';
 
 // 결정 패널의 선택지 하나
 export interface DecisionOption {
@@ -85,6 +86,7 @@ export interface Sim {
   yearPlan?: YearPlan; // 올해의 과제 (정책 · 시설, core/yearplan.ts)
   playedAgendas?: string[]; // 지난 해들에 올해의 정책으로 고른 의제 (다시 후보에 안 나옴)
   transit?: TransitEdit; // 내 판의 노선도 변경분 (놓은 역 · 이은 구간 · 새 노선, core/transit.ts)
+  predictions?: Prediction[]; // 측근 예측 vs 실제 (최근 12개, core/predict.ts)
   track: HomeTrack; // 내 지역 기록 (V-46 지역 현황: 6턴 꺾은선 · 내 기여분)
   seed: number; // 이 판의 시드 (G-54: 같은 시드 + 같은 선택 = 같은 판)
   rngState: number; // 시드 난수의 지금 상태 (저장하면 이어서 같은 난수가 나옴)

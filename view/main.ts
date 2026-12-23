@@ -39,6 +39,7 @@ import { openChronicle, openArticle } from './modals';
 import { openPaper } from './paper'; // 신문 4면 (G-58 · V-53)
 import { buildPaper } from '../core/paper'; // 지면 나누기 규칙
 import { readingOf } from '../core/forecast';
+import { abilityDots, hitsOf } from '../core/predict'; // 측근 능력 점 · 적중 (V-47)
 import { gateOf, dateLabel, yearOf, START_YEAR } from '../core/calendar'; // 턴 관문 · 날짜 (G-57)
 import { openYearReport } from './yearend'; // 연말 결산 화면 (V-54)
 import { pickBriefing } from '../core/briefing'; // 아침 브리핑 고르기 (G-56 ①)
@@ -98,7 +99,8 @@ async function start() {
   let picking: string | null = null; // 위치를 고르는 중인 시설 ID
   let pickAt: [number, number] | null = null; // 시설 고르는 중 지도에서 누른 자리 (경도, 위도)
   let busLoaded = false; // 버스정류장 점을 불러왔나
-  let traces: { unit: string; icon: string; label: string; kind: string; until: number }[] = []; // 방금 고른 대응의 지도 흔적 (몇 초 뒤 사라짐)
+  let traces: { unit: string; icon: string; label: string; kind: string; until: number; delay: number }[] = []; // 방금 고른 대응의 지도 흔적 (몇 초 뒤 사라짐, delay = 늦게 나타나는 시간)
+  const dist = (a?: [number, number], b?: [number, number]) => (a && b ? Math.hypot((a[0] - b[0]) * 0.8, a[1] - b[1]) * 111 : 99); // 두 위치 거리 (km, 근사)
   let mapReady = false; // 지도 준비 완료 여부
   let zoom = 5.5; // 지금 확대 단계
   let dongLayer: DongLayer | null = null; // 읍면동 데이터 (확대하면 불러옴)
@@ -171,7 +173,7 @@ async function start() {
       .map((p) => { const f = p.facility ? findFacility(p.facility) : null; return f ? { kind: 'fac-build' as const, lngLat: p.at ?? unitPos.get(p.unit)!, text: f.icon, sub: `${p.turnsLeft}턴`, title: `${p.name} · 공사 중 · ${p.turnsLeft}턴 남음` } : { kind: 'project' as const, lngLat: unitPos.get(p.unit)!, text: p.name.slice(0, 1), title: `${p.name} · ${p.turnsLeft}턴 남음` }; }); // 시설 = 아이콘 + 남은 턴 (놓은 자리) · 그 밖 사업 = 이름 첫 글자
     (sim.built ?? []).forEach((b) => { const f = findFacility(b.facility); if (f && (b.at || unitPos.has(b.unit))) list.push({ kind: 'fac-done', lngLat: b.at ?? unitPos.get(b.unit)!, text: f.icon, title: `${f.name} (${world.unit(b.unit)?.name ?? ''}) · 완공` }); }); // 완공 시설 = 계속 남는 아이콘
     sim.decisions.filter((d) => d.kind === 'siting' && !d.locked && d.data?.facility).forEach((d) => { const f = findFacility(d.data!.facility)!; const at = d.data!.at ? (d.data!.at.split(',').map(Number) as [number, number]) : unitPos.get(d.unit!); if (at) list.push({ kind: 'fac-pin', lngLat: at, text: f.icon, title: `${f.name} 후보지 — 왼쪽 결재에서 입지 방식을 고르세요` }); }); // 입지 결재 대기 = 점선 핀
-    traces.filter((t) => t.until > Date.now() && unitPos.has(t.unit)).forEach((t) => list.push({ kind: 'trace', lngLat: unitPos.get(t.unit)!, text: t.icon, title: `지도 흔적: ${t.label}` })); // 방금 고른 대응의 흔적 (잠깐)
+    traces.filter((t) => t.until > Date.now() && unitPos.has(t.unit)).forEach((t) => list.push({ kind: t.kind === 'spread' ? 'trace-ripple' : 'trace', lngLat: unitPos.get(t.unit)!, text: t.icon, title: `지도 흔적: ${t.label}`, delay: t.delay })); // 방금 고른 대응의 흔적 (잠깐)
     if (picking && pickAt && selectedUnit) list.push({ kind: 'fac-pin', lngLat: pickAt, text: findFacility(picking)!.icon, title: '여기에 설치하려면 선택 상자의 "여기에 설치"' }); // 고르는 중 = 누른 자리에 점선 핀
     const hot = world.unitIds.filter((u) => sim.opinion[u].impact >= 60).slice(0, 8); // 사건 영향이 큰 곳 최대 8곳
     hot.forEach((u) => list.push({ kind: 'banner', lngLat: unitPos.get(u)!, text: '반대!', title: `${world.unit(u)!.fullName}: 최근 사건` })); // 현수막
@@ -294,7 +296,7 @@ async function start() {
     ], dateLabel(sim.nation.turn), (() => { const g = gateOf(sim); return { label: g.label, hint: g.hint, ready: g.ready, year: g.kind === 'year' }; })(), nextTurn); // 1턴 = 1분기 (G-01) · 턴 관문 (G-57)
     // 왼쪽
     renderCharacter($('character'), player, mySupport(sim), (findStance(sim.stance)?.name ?? '') + (sim.stance2 ? ` + ${findStance(sim.stance2)?.name}` : '')); // 캐릭터 (주 + 보조 기조)
-    renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview, (d) => openForecastTree(d, readingOf(sim.progress.aides))); // 결재 안건 (사건 → 대응) + 지도 미리보기 + 나비효과 나무
+    renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview, (d) => openForecastTree(d, readingOf(sim.progress.aides), sim.progress.aides.slice(0, 2).map((a) => ({ name: a.name, role: a.role, level: a.level ?? 1, dots: abilityDots(a), ...hitsOf(sim, a.name), honest: a.loyalty >= 50 })), sim.predictions ?? [], sim.nation.turn)); // 결재 안건 (사건 → 대응) + 지도 미리보기 + 나비효과 나무
     drawCrumb(); // 위치 경로
     // 지역 현황 서랍 (V-46): 열려 있으면 왼쪽 패널이 캐릭터 · 결재 안건 대신 이것을 보여 줌
     $('left').classList.toggle('region-mode', regionOpen); // 자리 대신하기 (style.css)
@@ -402,10 +404,13 @@ async function start() {
     toast(...resolveDecision(sim, ctx, decisionId, optionId, random)); // 처리 (core) + 알림
     if (d?.unit && o) { // 지도 흔적 잠깐 띄우기 (매 턴 흔적 = 움직임, V-52)
       const tr = traceOf(d, o); // 흔적 종류
-      const where = tr.kind === 'spread' ? [d.unit, ...world.unitNeighbors(d.unit).slice(0, 2)] : [d.unit]; // 민원 번짐은 이웃까지
-      const until = Date.now() + 4500; // 4.5초
-      traces.push(...where.map((u) => ({ unit: u, icon: tr.icon, label: tr.label, kind: tr.kind, until }))); // 흔적 추가
-      setTimeout(() => { traces = traces.filter((t) => t.until > Date.now()); refresh(); }, 4600); // 지나면 지우기
+      const start = Date.now(); // 시작 시각
+      const du = d.unit; // 사건 지역 (화살표 함수 안에서도 문자열로)
+      const near = tr.kind === 'spread' ? world.unitNeighbors(du).map((u) => ({ u, km: dist(unitPos.get(du), unitPos.get(u)) })).sort((a, b) => a.km - b.km).slice(0, 4) : []; // 민원 번짐: 가까운 이웃 4곳 (V-52: 거리만큼 늦게 번짐)
+      const maxKm = Math.max(1, ...near.map((n) => n.km)); // 가장 먼 이웃
+      traces.push({ unit: d.unit, icon: tr.icon, label: tr.label, kind: tr.kind, until: start + 4500, delay: 0 }); // 사건 지역 (바로)
+      near.forEach((n) => traces.push({ unit: n.u, icon: tr.icon, label: tr.label, kind: tr.kind, until: start + 5300, delay: Math.round(300 + (n.km / maxKm) * 900) })); // 이웃: 0.3 ~ 1.2초 늦게
+      setTimeout(() => { traces = traces.filter((t) => t.until > Date.now()); refresh(); }, 5400); // 지나면 지우기
     }
     refresh(); // 화면 갱신
   }

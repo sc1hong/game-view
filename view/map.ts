@@ -67,8 +67,9 @@ export type Ramp = 'opinion' | 'heat' | 'category' | 'transit';
 
 // 지도 위 표시 하나 (사업 = 쪽빛 원, 현수막 = 시위 · 민원)
 export interface MapMarker {
-  kind: 'project' | 'banner' | 'event' | 'pv-up' | 'pv-down' | 'fac-pin' | 'fac-build' | 'fac-done' | 'trace'; // 종류 (event = 사건 '!' · 누르면 기사 / pv = 미리보기 ▲▼ / fac = 시설: 고른 자리 · 공사 중 · 완공)
+  kind: 'project' | 'banner' | 'event' | 'pv-up' | 'pv-down' | 'fac-pin' | 'fac-build' | 'fac-done' | 'trace' | 'trace-ripple'; // 종류 (event = 사건 '!' · 누르면 기사 / pv = 미리보기 ▲▼ / fac = 시설: 고른 자리 · 공사 중 · 완공)
   sub?: string; // 작은 글 (공사 중 시설의 남은 턴 등)
+  delay?: number; // 나타나는 연출을 몇 밀리초 늦출지 (민원 물결이 이웃으로 번질 때)
   lngLat: [number, number]; // 위치
   text: string; // 글자 (사업 = 한 글자, 현수막 = 짧은 구호)
   title?: string; // 마우스를 올리면 보이는 설명
@@ -423,6 +424,7 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
         el.className = `mk-${mk.kind}`; // 사업 = 쪽빛 핀 · 현수막 · 사건 '!' · 미리보기 ▲▼ (style.css)
         el.textContent = mk.text; // 글자
         if (mk.sub) { const s = document.createElement('small'); s.textContent = mk.sub; el.appendChild(s); } // 작은 글 (남은 턴)
+        if (mk.delay) el.style.animationDelay = `${mk.delay}ms`; // 늦게 나타남 (거리만큼)
         if (mk.title) el.title = mk.title; // 마우스 올리면 설명
         if (mk.onClick) el.addEventListener('click', (ev) => { ev.stopPropagation(); mk.onClick!(); }); // 누르면 실행 (지도 클릭으로 번지지 않게)
         return new maplibregl.Marker({ element: el }).setLngLat(mk.lngLat).addTo(map); // 지도에 붙이기

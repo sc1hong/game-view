@@ -14,6 +14,7 @@ import { CATALOG } from './catalog';
 import { shockWeight, sensitivity, SHOCK_NAME, FOREIGN_NAME } from './shocks';
 import { findStance, rivalOf } from './stances';
 import { record } from './chronicle';
+import { recordPredictions } from './predict';
 import { shiftTruth } from './opinion';
 
 // 숫자를 0 ~ 100 사이로 자르는 도구
@@ -189,6 +190,7 @@ export function resolveIssue(sim: Sim, ctx: SimContext, d: Decision, optionId: s
   const scale = d.severity && d.severity > 1 ? 1.5 : 1; // 커진 사건은 결과도 큼
   const fx: Effect = Object.fromEntries(Object.entries(opt.fx ?? {}).map(([k, v]) => [k, k === 'funds' ? v : Math.round((v as number) * scale)])); // 크기 반영 (비용은 그대로)
   const real = applyEffect(sim, unit, fx, random, entry.id); // 효과 적용 (실제값)
+  recordPredictions(sim, d, opt, real.support ?? 0, random); // 측근 예측 vs 실제 기록 (V-47 '지난 길 돌아보기')
   const p = sim.progress.player; // 내 캐릭터
   if (opt.stance === 'fit') p.belief = clamp(p.belief + 3); // 주 기조와 맞음 → 신념 ↑
   if (opt.stance === 'fit2') p.belief = clamp(p.belief + 1); // 보조 기조와 맞음 → 신념 조금 ↑
