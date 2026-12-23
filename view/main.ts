@@ -81,6 +81,7 @@ async function start() {
     unitNeighbors: (u) => world.unitNeighbors(u), // 맞닿은 시군구
     tagsOf: (u) => world.unit(u)?.tags ?? [], // 지역 유형 태그
     stationsIn, // 시군구 안 실제 역 수
+    subtypeOf: (u) => world.unit(u)?.subtype ?? null, // 농어촌 하위 유형
     busDensity, // 버스정류장 밀도
     neighborsOf: (owned) => world.neighborsOf(owned), // 독립한 이웃 시도
   };

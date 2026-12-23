@@ -87,7 +87,10 @@ export function rollIncidents(sim: Sim, ctx: SimContext, random: () => number): 
   // ② 사고 → 공개 / 은폐 결정 (턴마다 15%)
   if (random() < 0.15) {
     const candidates = sim.progress.projects.map((p) => p.unit); // 공사 중인 곳이 우선
-    const unit = candidates.length && random() < 0.7 ? pick(candidates, random) : pick(ctx.unitIds, random); // 장소 (무작위)
+    const home = sim.progress.player.homeUnits; // 내 지역
+    const near = [...new Set([...home, ...home.flatMap((u) => ctx.unitNeighbors(u))])]; // 내 지역 + 이웃 (전국 무작위면 연수구에 '군위군 사고'가 떴음, 평가 round 1)
+    const mine = candidates.filter((u) => near.includes(u)); // 근처 공사 현장
+    const unit = mine.length && random() < 0.7 ? pick(mine, random) : pick(near, random); // 장소
     const where = ctx.unitName(unit); // 지역 이름
     const entry = record(sim.chronicle, { turn, kind: 'event', unit, causes: [], text: `${where} 공사장에서 안전사고가 났다.` }); // 연대기
     sim.decisions.push({

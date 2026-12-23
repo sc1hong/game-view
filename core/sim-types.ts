@@ -25,6 +25,7 @@ export interface DecisionOption {
   means?: string; // 대응 수단 (구의회 발언 · 조례 발의 · 현장 방문 · 구청에 요구)
   fx?: Effect; // 예상 효과 (화면에 숫자로 보여 줌, V-41). 실제 결과는 숨은 변수로 조금 달라질 수 있음
   stance?: 'fit' | 'fit2' | 'clash'; // 주 기조와 맞음(신념 ↑) / 보조 기조와 맞음 / 어긋남(신념 ↓)
+  belief?: number; // 고르면 신념 변화 (있으면 기조 ✓/✗ 규칙 대신 이 값 — 기조 대응 정면 +2 · 우회 +1)
 }
 
 // 결재 안건 (결정 패널에 뜨는 것)
@@ -87,6 +88,9 @@ export interface Sim {
   playedAgendas?: string[]; // 지난 해들에 올해의 정책으로 고른 의제 (다시 후보에 안 나옴)
   transit?: TransitEdit; // 내 판의 노선도 변경분 (놓은 역 · 이은 구간 · 새 노선, core/transit.ts)
   predictions?: Prediction[]; // 측근 예측 vs 실제 (최근 12개, core/predict.ts)
+  catalogSeen?: Record<string, number>; // 사건 틀 → 마지막으로 뜬 턴 (쿨다운: 10턴 0 · 그 뒤 6턴 × 0.5)
+  lastAxes?: number[]; // 직전 턴에 뜬 사건들의 축 (같은 축 연속 × 0.4)
+  phraseCount?: Record<string, number>; // 기조 대응 문구 → 나온 횟수 (2번을 넘으면 변형 문장)
   track: HomeTrack; // 내 지역 기록 (V-46 지역 현황: 6턴 꺾은선 · 내 기여분)
   seed: number; // 이 판의 시드 (G-54: 같은 시드 + 같은 선택 = 같은 판)
   rngState: number; // 시드 난수의 지금 상태 (저장하면 이어서 같은 난수가 나옴)
@@ -140,6 +144,7 @@ export interface SimContext {
   unitNeighbors(unit: string): string[]; // 시군구 → 맞닿은 시군구
   tagsOf(unit: string): string[]; // 시군구 → 지역 유형 태그
   stationsIn(unit: string): { metro: number; rail: number }; // 시군구 안 실제 역 수 (도시 · 광역철도 / 기차역, engine/transit.ts)
+  subtypeOf(unit: string): string | null; // 농어촌 하위 유형 (섬 · 어촌 · 산촌 · 농촌, engine/tags.ts)
   busDensity(unit: string): number | null; // 버스정류장 밀도 (곳/km², 데이터가 없으면 null)
   neighborsOf(owned: string[]): string[]; // 영토(시도) → 붙어 있는 독립 시도
 }

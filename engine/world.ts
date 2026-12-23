@@ -23,7 +23,7 @@ import adminData from './data/korea-admin.topo.json';
 // 행정구역 계층 (읍면동 → 시군구 → 시도)
 import { createHierarchy, type Hierarchy } from './hierarchy';
 // 지역 유형 태그 (임시 목록)
-import { tagsFor, type Tag } from './tags';
+import { tagsFor, subtypeFor, type Tag, type Subtype } from './tags';
 
 // 시도(게임 규칙 단위)의 속성
 export interface RegionProps {
@@ -39,6 +39,7 @@ export interface UnitProps {
   sido: string; // 소속 시도 ID (시도 이름)
   border: boolean; // 접경 지역 여부 (북한과 맞닿은 지역)
   tags: Tag[]; // 지역 유형 태그 (X-02, 임시 목록)
+  subtype: Subtype | null; // 농어촌 하위 유형 (섬 · 어촌 · 산촌 · 농촌, 농어촌이 아니면 null)
 }
 
 // 지도 위 이름표 하나 (위치 + 글자)
@@ -157,7 +158,8 @@ export function createWorld(): World {
       const fullName = `${p.sidonm} ${p.sggnm}`; // 시도 + 시군구 이름
       const border = BORDER_UNITS.has(fullName); // 접경 여부
       const tags = tagsFor(fullName, p.sidonm, p.sggnm, border); // 지역 유형 태그
-      return { ...f, properties: { id: p.sgg, name: p.sggnm, fullName, sido: p.sidonm, border, tags } }; // 새 속성
+      const subtype = subtypeFor(p.sidonm, p.sggnm, tags); // 농어촌 하위 유형
+      return { ...f, properties: { id: p.sgg, name: p.sggnm, fullName, sido: p.sidonm, border, tags, subtype } }; // 새 속성 (농어촌 하위 유형 포함)
     }),
   };
   const unitById = new Map(units.features.map((f) => [f.properties.id, f.properties])); // 코드 → 속성 찾기용 표

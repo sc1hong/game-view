@@ -12,7 +12,10 @@ import type { Decision, DecisionOption, Sim, SimContext } from './sim-types';
 import type { Effect, EventTemplate } from './catalog';
 import { CATALOG } from './catalog';
 import { shockWeight, sensitivity, SHOCK_NAME, FOREIGN_NAME } from './shocks';
-import { findStance, rivalOf } from './stances';
+import { findStance, rivalOf, respondText, STANCE_AXES, type RespondKind } from './stances';
+import type { When } from './catalog';
+import { averagePoll } from './opinion';
+import { quarterOf } from './calendar';
 import { record } from './chronicle';
 import { recordPredictions } from './predict';
 import { shiftTruth } from './opinion';
@@ -81,6 +84,7 @@ function pickPlace(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => nu
   const home = sim.progress.player.homeUnits; // 내 지역
   const near = nearUnits(sim, ctx); // 내 지역 + 맞닿은 지역
   if (t.shock) return home[0]; // 전국 충격
+  if (t.when?.project) { const p = sim.progress.projects.find((x) => near.includes(x.unit)); if (p) return p.unit; } // 내 공사 현장 민원 = 사업 위치
   if (t.foreign) { const best = Math.max(...near.map((u) => sensitivity(t.foreign!, ctx.tagsOf(u)))); const top = near.filter((u) => sensitivity(t.foreign!, ctx.tagsOf(u)) === best); return top[Math.floor(random() * top.length)]; } // 지역 외신: 가장 민감한 곳
   const fit = near.filter((u) => t.tags.some((tag) => ctx.tagsOf(u).includes(tag))); // 태그가 맞는 곳
   const pool = fit.length ? fit : home; // 맞는 곳이 없으면 내 지역
@@ -91,7 +95,8 @@ function pickPlace(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => nu
 function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => number): Decision {
   const unit = pickPlace(t, sim, ctx, random); // 장소
   const place = ctx.unitName(unit).split(' ').pop()!; // 짧은 지역 이름 (예: 종로구)
-  const title = t.title.replace('{place}', place); // 제목 완성
+  const variant = t.variants ? Object.entries(t.variants).find(([tag]) => ctx.tagsOf(unit).includes(tag))?.[1] : undefined; // 태그별 변형 제목 (재난형 상황 사건)
+  const title = (variant ?? t.title).replace('{place}', place); // 제목 완성
   const w = t.shock ? shockWeight(t.shock, ctx.tagsOf(unit)) : 0; // 전국 충격 가중치 (−2 ~ +1)
   const sens = t.foreign ? sensitivity(t.foreign, ctx.tagsOf(unit)) : 0; // 지역 외신 민감도 (0 ~ 3)
   const scale = t.shock ? (w <= -2 ? 1.5 : w < 0 ? 1 : 0.5) : t.foreign ? sens / 2 : 1; // 무대응 대가 크기 (크게 맞는 곳일수록 큼)
@@ -109,7 +114,7 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
   const tuned = (fx: Effect, st: DecisionOption['stance']): Effect => (st && fx.support ? { ...fx, support: Math.round(fx.support * STANCE_MULT[st]) } : fx); // 지지만 보정
   const options: DecisionOption[] = [
     ...t.responses.map((r) => { const st = fitTag(r.fits, r.clashes); return { id: r.id, label: r.label, means: r.means, hint: r.means, fx: tuned(r.fx, st), stance: st }; }), // 사건 틀의 대응들 (기조 보정 반영)
-    ...(stance ? [{ id: 'stance', label: stance.respond, means: '조례 발의', hint: `${stance.name} 기조 대응`, fx: tuned({ support: 2, org: 1, funds: -100 }, 'fit'), stance: 'fit' as const }] : []), // 내 기조 대응 (G-42 ①)
+    ...(stance && t.kind !== '👤' ? [stanceOption(sim, t, stance.name, tuned)] : []), // 내 기조 대응 (기조 × 사건 종류 문장 틀 + {대상}, 정면 / 우회 — 👤 인물 사건엔 없음)
     { id: 'none', label: '무대응', means: '—', hint: '아무것도 하지 않는다', fx: none }, // 무대응 (결과 있음, 충격 · 민감도만큼 크기 조정)
   ];
   const a1 = sim.progress.aides[0]; // 측근 1
@@ -124,18 +129,67 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
   };
 }
 
-// 사건 틀이 이번 턴에 나올 수 있는 무게 (0 = 못 나옴)
-//   자리 · 앞 사건 조건 · 태그 조건 → 지역 외신은 민감도(0~3), 전국 충격은 드물게, 태그가 맞으면 2배
-function weightOf(t: EventTemplate, sim: Sim, ctx: SimContext): number {
+// 기조 대응 선택지 (평가 round 1 · C4 · G-42 · G-43): 문구 = 기조 × 사건 종류 문장 틀 + {대상}
+//   사건 축에 기조 축이 있으면 '정면'(효과 1.0 · 신념 +2), 없으면 '우회'(0.6 · 신념 +1, "기조 관점" 표시)
+//   같은 문구가 임기 중 2번을 넘으면 변형 문장 · 정면 / 우회 배율은 기조 보정(×1.2) 뒤에 한 번 더 곱함
+function stanceOption(sim: Sim, t: EventTemplate, stanceName: string, tuned: (fx: Effect, st: DecisionOption['stance']) => Effect): DecisionOption {
+  const object = t.object ?? '이번 안건'; // {대상}
+  const kind = t.kind as RespondKind; // 사건 종류
+  const base = respondText(sim.stance, kind, object); // 기본 문구
+  const count = (sim.phraseCount ??= {}); // 문구 횟수
+  const label = (count[base] ?? 0) >= 2 ? respondText(sim.stance, kind, object, true) : base; // 2번 넘게 나왔으면 변형
+  count[base] = (count[base] ?? 0) + 1; // 횟수 +1
+  const head = (t.axes ?? []).some((a) => (STANCE_AXES[sim.stance] ?? []).includes(a)); // 정면인가
+  const fx = tuned({ support: 3, org: 1, funds: -100 }, 'fit'); // 기조 보정 (×1.2)
+  const scaled: Effect = { ...fx, support: Math.round((fx.support ?? 0) * (head ? 1 : 0.6)) }; // 정면 1.0 · 우회 0.6
+  return { id: 'stance', label, means: '조례 발의', hint: `${stanceName} 기조 · ${head ? '정면' : '우회 (기조 관점)'}`, fx: scaled, stance: 'fit', belief: head ? 2 : 1 }; // 선택지
+}
+
+// 상황 조건이 맞나 (event-variety.md 3장 when 어휘)
+function whenOk(w: When, sim: Sim): boolean {
+  const p = sim.progress.player; // 내 캐릭터
+  const support = averagePoll(sim.opinion, p.homeUnits); // 내 지지율
+  const q = quarterOf(sim.nation.turn); // 분기
+  if (w.supportBelow !== undefined && !(support < w.supportBelow)) return false; // 지지율 낮음
+  if (w.supportAbove !== undefined && !(support > w.supportAbove)) return false; // 지지율 높음
+  if (w.fundsBelow !== undefined && !(p.funds < w.fundsBelow)) return false; // 자금 부족
+  if (w.project && !sim.progress.projects.length) return false; // 진행 사업 있음
+  if (w.lowBudget && !((sim.track.stats.at(-1)?.budget ?? 9) < 3 || sim.nation.turn - (sim.lastShock ?? -99) <= 2)) return false; // 지역 재정 낮음 · 전국 충격 직후
+  if (w.season === 'spring' && !(q === 1 || q === 2)) return false; // 봄
+  if (w.season === 'summer' && q !== 3) return false; // 여름
+  if (w.season === 'winter' && !(q === 4 || q === 1)) return false; // 겨울
+  if (w.quarter !== undefined && q !== w.quarter) return false; // 특정 분기
+  if (w.aideAmbition && !sim.progress.aides.some((a) => a.loyalty < 50)) return false; // 충성 낮은 측근
+  return true; // 모두 맞음
+}
+
+// 사건 틀이 이번 턴에 나올 수 있는 무게 (0 = 못 나옴) — 평가 round 1 · P-30 뽑기 규칙 (G-38)
+//   태그 맞음: 내 지역 3 · 이웃만 1.5 · 태그는 있는데 안 맞음 0 · 공통(태그 없음) 0.5 · 하위 유형 맞음 × 1.5
+//   상황 사건: 조건 충족 2 (아니면 0) · 쿨다운: 본 사건 10턴 0 · 그 뒤 6턴 × 0.5 (이어지는 after 사건은 예외)
+//   직전 턴과 같은 축 × 0.4 · 지역 외신 = 민감도 × 0.7 · 전국 충격 = 4턴 간격 0.6
+function weightOf(t: EventTemplate, sim: Sim, ctx: SimContext, lastAxes: Set<number>): number {
   if (t.calendar) return 0; // 정기 사건은 달력이 띄움 (spawnTemplate)
   if ((t.stage ?? 1) !== PLAYER_STAGE) return 0; // 지금 자리의 사건만
   if (t.after && !(sim.catalogDone ?? []).includes(t.after)) return 0; // 앞 사건을 먼저 겪어야 함
-  const tagFit = t.tags.length > 0 && nearUnits(sim, ctx).some((u) => t.tags.some((tag) => ctx.tagsOf(u).includes(tag))); // 근처에 맞는 태그가 있나
-  if (t.only && !tagFit) return 0; // 그 지역 유형에서만 나는 사건
-  if (t.foreign) return nearSensitivity(t, sim, ctx) * 0.7; // 지역 외신: 민감도만큼 (0이면 남의 나라 일)
-  if (t.shock) return sim.nation.turn - (sim.lastShock ?? -99) >= SHOCK_GAP ? 0.6 : 0; // 전국 충격: 간격을 두고 드물게
-  if (t.after) return 3; // 이어지는 사건은 곧 나오게
-  return tagFit ? 2 : 1; // 태그가 맞으면 더 자주
+  const since = sim.nation.turn - (sim.catalogSeen?.[t.id] ?? -99); // 마지막으로 뜬 뒤 지난 턴
+  if (!t.after && since < 10) return 0; // 쿨다운 10턴
+  const cool = !t.after && since < 16 ? 0.5 : 1; // 그 뒤 6턴은 절반
+  if (t.when && !whenOk(t.when, sim)) return 0; // 상황 조건
+  const home = sim.progress.player.homeUnits; // 내 지역
+  const near = nearUnits(sim, ctx).filter((u) => !home.includes(u)); // 이웃만
+  let w: number; // 무게
+  if (t.foreign) w = nearSensitivity(t, sim, ctx) * 0.7; // 지역 외신: 민감도만큼 (0이면 남의 나라 일)
+  else if (t.shock) w = sim.nation.turn - (sim.lastShock ?? -99) >= SHOCK_GAP ? 0.6 : 0; // 전국 충격: 간격을 두고 드물게
+  else if (t.tags.length) {
+    const fits = (u: string) => t.tags.some((tag) => ctx.tagsOf(u).includes(tag)) && (!t.subtype || ctx.subtypeOf(u) === t.subtype); // 태그 (+ 하위 유형) 맞음
+    const homeFit = home.some(fits), nearFit = near.some(fits); // 내 지역 · 이웃
+    if (!homeFit && !nearFit) return 0; // 태그가 있는 사건은 그 지역 유형에서만
+    w = homeFit ? 3 : 1.5; // 내 지역 3 · 이웃만 1.5
+    if (t.subtype) w *= 1.5; // 하위 유형까지 맞음
+  } else w = t.when ? 2 : 0.5; // 상황 사건 2 · 공통 사건 0.5
+  if (t.after) w = Math.max(w, 3); // 이어지는 사건은 곧 나오게
+  if ((t.axes ?? []).some((a) => lastAxes.has(a))) w *= 0.4; // 직전 턴과 같은 축
+  return w * cool; // 쿨다운 반영
 }
 
 // 전국 충격: 모든 시군구가 동시에 맞음 — 가중치(−2 ~ +1)만큼 숨은 불만(연료)이 쌓이거나 줄어듦 (region-dilemmas.md 8장)
@@ -154,18 +208,23 @@ function applyShock(sim: Sim, ctx: SimContext, d: Decision, kind: NonNullable<Ev
 // 이번 턴 사건 띄우기 (count개, 이미 떠 있는 사건 틀은 피함, 무게대로 뽑기). 반환: 알림 문장
 export function spawnIssues(sim: Sim, ctx: SimContext, random: () => number, count: number): string[] {
   const active = new Set(sim.decisions.map((d) => d.catalogId).filter(Boolean)); // 이미 떠 있는 사건 틀
-  let pool = CATALOG.filter((t) => !active.has(t.id)).map((t) => ({ t, w: weightOf(t, sim, ctx) })).filter((x) => x.w > 0); // 나올 수 있는 사건 틀
+  const lastAxes = new Set(sim.lastAxes ?? []); // 직전 턴 축
+  let pool = CATALOG.filter((t) => !active.has(t.id)).map((t) => ({ t, w: weightOf(t, sim, ctx, lastAxes) })).filter((x) => x.w > 0); // 나올 수 있는 사건 틀 (없으면 억지로 안 띄움 = 조용한 턴)
+  const axesNow: number[] = []; // 이번 턴 축
   const out: string[] = []; // 알림
   for (let i = 0; i < count && pool.length; i++) {
     const total = pool.reduce((s, x) => s + x.w, 0); // 무게 합
     let r = random() * total; // 뽑기
     const pick = pool.find((x) => (r -= x.w) < 0) ?? pool[pool.length - 1]; // 무게대로 하나
-    pool = pool.filter((x) => x !== pick && !(pick.t.shock && x.t.shock)); // 뽑은 것 빼기 (전국 충격은 한 턴에 하나)
+    pool = pool.filter((x) => x !== pick && !(pick.t.shock && x.t.shock) && x.t.kind !== pick.t.kind); // 뽑은 것 빼기 (전국 충격 · 같은 종류는 한 턴에 하나)
+    (sim.catalogSeen ??= {})[pick.t.id] = sim.nation.turn; // 쿨다운 기록
+    axesNow.push(...(pick.t.axes ?? [])); // 이번 턴 축
     const d = buildIssue(pick.t, sim, ctx, random); // 안건 만들기
     sim.decisions.push(d); // 결재 안건에 추가
     if (pick.t.shock) out.push(applyShock(sim, ctx, d, pick.t.shock)); // 전국 충격은 모든 지역에
     out.push(`${d.icon} ${d.title}`); // 알림
   }
+  sim.lastAxes = axesNow; // 다음 턴 '같은 축 연속' 판정용
   return out; // 알림
 }
 
@@ -192,9 +251,10 @@ export function resolveIssue(sim: Sim, ctx: SimContext, d: Decision, optionId: s
   const real = applyEffect(sim, unit, fx, random, entry.id); // 효과 적용 (실제값)
   recordPredictions(sim, d, opt, real.support ?? 0, random); // 측근 예측 vs 실제 기록 (V-47 '지난 길 돌아보기')
   const p = sim.progress.player; // 내 캐릭터
-  if (opt.stance === 'fit') p.belief = clamp(p.belief + 3); // 주 기조와 맞음 → 신념 ↑
-  if (opt.stance === 'fit2') p.belief = clamp(p.belief + 1); // 보조 기조와 맞음 → 신념 조금 ↑
-  if (opt.stance === 'clash') p.belief = clamp(p.belief - 4); // 어긋남 → 신념 ↓ (철새)
+  if (opt.belief !== undefined) p.belief = clamp(p.belief + opt.belief); // 기조 대응: 정면 +2 · 우회 +1
+  else if (opt.stance === 'fit') p.belief = clamp(p.belief + 3); // 주 기조와 맞음 → 신념 ↑
+  else if (opt.stance === 'fit2') p.belief = clamp(p.belief + 1); // 보조 기조와 맞음 → 신념 조금 ↑
+  else if (opt.stance === 'clash') p.belief = clamp(p.belief - 4); // 어긋남 → 신념 ↓ (철새)
   // 늦게 오는 결과 (사건 틀에 적힌 것) → 숨은 씨앗
   const tmpl = CATALOG.find((t) => t.id === d.catalogId); // 사건 틀
   const later = tmpl?.responses.find((r) => r.id === optionId)?.later; // 늦게 오는 결과
