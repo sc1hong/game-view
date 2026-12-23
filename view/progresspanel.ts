@@ -82,7 +82,7 @@ export function renderProgressPanel(container: HTMLElement, d: ProgressPanelData
   const agendas = p.agendas.map((a) => `<li class="${a.unit ? 'locatable' : ''}"${loc(a.unit)}>${a.title}<small>${a.dueIn === 0 ? '이번 턴 표결' : `${a.dueIn}턴 뒤 표결`}</small></li>`).join('');
 
   // ④ 측근 · 사단
-  const aides = p.aides.map((a) => `<li class="${a.unit ? 'locatable' : ''}"${loc(a.unit)}>${a.name} <span class="kind">${a.role}</span><small>충성도 ${a.loyalty}</small></li>`).join('');
+  const aides = p.aides.map((a) => `<li class="${a.unit ? 'locatable' : ''}"${loc(a.unit)}>${a.name} <span class="kind">${a.role}</span><small>경험 Lv.${a.level ?? 1} · 능력 ${a.ability ?? 50} · 충성 ${a.loyalty}</small></li>`).join('');
 
   // ⑤ 시설 수요 (4단계: 100이 넘으면 대란)
   const needs = Object.entries(NEED_LABELS).map(([k, label]) => {

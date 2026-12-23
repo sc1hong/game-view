@@ -12,6 +12,7 @@ import type { Decision } from '../core/sim-types';
 import type { ChronicleEntry } from '../core/chronicle';
 import { traceBack } from '../core/chronicle';
 import { buildForecast } from '../core/forecast';
+import type { Reading } from '../core/forecast';
 
 // 전면 창 열기 (머리 = 먹 띠). 반환: 내용 상자
 function openTreeModal(title: string, sub: string, body: string): HTMLElement {
@@ -30,9 +31,10 @@ function openTreeModal(title: string, sub: string, body: string): HTMLElement {
 
 // ① 예상한 길: 결재 안건 → 선택지별 가지 (SVG)
 // depth = 측근이 읽어 주는 깊이, tips = 측근 조언 (말풍선 두 개)
-export function openForecastTree(d: Decision, depth: 2 | 3): void {
+export function openForecastTree(d: Decision, reading: Reading): void {
+  const depth = reading.depth; // 깊이 (측근 경험 레벨)
   const aideNames = d.tips.map((t) => t.who.split(' · ')[0]); // 측근 이름
-  const nodes = buildForecast(d, depth, aideNames); // 나무 데이터 (core)
+  const nodes = buildForecast(d, reading, aideNames); // 나무 데이터 (core)
   const X = [14, 214, 462, 700, 900], NW = [172, 214, 206, 170], H = 58, ROW = 82; // 단계별 x · 노드 폭 · 높이 · 줄 간격
   // 줄 배치: 선택지마다 2수 가지 수만큼 줄을 차지하고, 지금 · 1수 노드는 그 가운데
   const ys: Record<string, number> = {}; // 노드 ID → y

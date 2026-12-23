@@ -34,8 +34,8 @@ export const SAMPLE_PROGRESS: Progress = {
     { title: '주차장 조례 개정안 표결', dueIn: 4, unit: '11110' }, // 종로구
   ],
   aides: [
-    { name: '박서연', role: '정책통', loyalty: 72, tip: '환경을 먼저 챙기면 젊은 층 지지가 오를 거예요.', unit: '11110' }, // 측근 1
-    { name: '최강민', role: '조직통', loyalty: 58, tip: '지금은 일자리예요. 산업 쪽으로 가시죠.', unit: '11140' }, // 측근 2 (의견이 엇갈림)
+    { name: '박서연', role: '정책통', loyalty: 72, level: 3, ability: 70, tip: '환경을 먼저 챙기면 젊은 층 지지가 오를 거예요.', unit: '11110' }, // 측근 1
+    { name: '최강민', role: '조직통', loyalty: 45, level: 2, ability: 55, tip: '지금은 일자리예요. 산업 쪽으로 가시죠.', unit: '11140' }, // 측근 2 (의견이 엇갈림)
   ],
   complaints: [
     { text: '공사장 소음 민원 (종로구)', unit: '11110' }, // 민원 1

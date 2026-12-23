@@ -4,12 +4,32 @@
 //   1수 = 바로 오는 효과 (숫자 칩) / 2수 = 늦게 오는 결과 (범위만) / 3수 = 그다음 (흐림) / 그 너머 = ???
 //   측근이 강조하는 가지(hot)는 측근 조언(issues.ts tips)과 같은 선택지
 // ※ G-49 정식 설계 전 임시: 사건 틀의 '늦게 오는 결과'와 안건 종류별 규칙으로 만든 예시 나무
-//   나중에 측근 능력(깊이 · 정확도) · 충성(정직성)을 반영해 가지를 바꾼다
+//   측근 세 속성의 역할 (G-49 · sjlee 2026-12-23 확정):
+//     경험 레벨 = 깊이 (가장 노련한 측근 레벨 3 이상 → 3수, 아니면 2수, 그 너머는 ???)
+//     능력 = 정확도 (평균 능력이 낮을수록 2수 범위가 넓어짐)
+//     충성 = 정직함 (충성 50 미만 측근은 자기가 미는 가지의 숫자를 부풀림 — G-43)
 // ─────────────────────────────────────────────
 
 // 필요한 타입 · 데이터 가져오기
 import type { Decision } from './sim-types';
 import { CATALOG } from './catalog';
+import type { Aide } from './progress';
+
+// 측근이 나무를 읽어 주는 방식
+export interface Reading {
+  depth: 2 | 3; // 깊이 (경험 레벨)
+  blur: number; // 범위 넓힘 배율 1 ~ 2 (능력)
+  bias: Record<string, number>; // 측근 이름 첫 글자 → 부풀림 (충성)
+}
+
+// 측근들 → 읽기 방식
+export function readingOf(aides: Aide[]): Reading {
+  const lv = Math.max(0, ...aides.map((a) => a.level ?? 1)); // 가장 노련한 측근 레벨
+  const ab = aides.length ? aides.reduce((s, a) => s + (a.ability ?? 50), 0) / aides.length : 50; // 평균 능력
+  const bias: Record<string, number> = {}; // 부풀림
+  aides.forEach((a) => { if (a.loyalty < 50) bias[a.name.slice(0, 1)] = Math.ceil((50 - a.loyalty) / 10); }); // 충성 45 → +1, 30 → +2
+  return { depth: lv >= 3 ? 3 : 2, blur: 1 + (100 - ab) / 100, bias }; // 능력 70 → 범위 ×1.3
+}
 
 // 나무의 노드 하나
 export interface ForecastNode {
@@ -37,8 +57,9 @@ const KIND: Record<string, [string, string, number][]> = {
   'protest:wait': [['불만이 그대로', '이웃으로 번질 수 있음', -3]],
 };
 
-// 나무 만들기 (depth = 측근이 읽어 주는 깊이 2 또는 3, aides = 측근 이름 [조언1, 조언2])
-export function buildForecast(d: Decision, depth: 2 | 3, aides: string[]): ForecastNode[] {
+// 나무 만들기 (reading = 측근이 읽어 주는 방식, aides = 측근 이름 [조언1, 조언2])
+export function buildForecast(d: Decision, reading: Reading, aides: string[]): ForecastNode[] {
+  const { depth, blur, bias } = reading; // 깊이 · 정확도 · 정직함
   const tmpl = CATALOG.find((t) => t.id === d.catalogId); // 사건 틀
   const opts = [...d.options.filter((o) => o.id !== 'none').slice(0, 3), ...d.options.filter((o) => o.id === 'none')]; // 선택지 최대 3개 + 무대응
   // 측근이 강조하는 선택지 (issues.ts의 조언과 같은 규칙: 측근1 = 두 번째 대응, 측근2 = 첫 번째 대응)
@@ -60,7 +81,8 @@ export function buildForecast(d: Decision, depth: 2 | 3, aides: string[]): Forec
     const rules: [string, string, number][] = later ? [[later.text.replace(/[.。]$/, '').slice(0, 18), '다음 선거 이 지역 표', later.support]]
       : KIND[`${d.kind}:${o.id}`] ?? (o.id === 'none' ? [['사건이 커짐', '라이벌이 선점', -3]] : s >= 0 ? [['여론이 따라옴', '같은 선택을 기대받음', 2], ['반대쪽 서운함', '작은 반대 모임', -1]] : [['반대 기류 남음', '다음 사건 문턱 ↓', -2]]); // 규칙
     rules.forEach((r, k) => {
-      const lo = Math.round(r[2] * 1.4), hi = Math.round(r[2] * 0.6); // 범위 (2수는 범위만)
+      const up = hot && bias[hot] && r[2] ? bias[hot] : 0; // 충성 낮은 측근이 미는 가지 → 부풀림
+      const lo = Math.round(r[2] * (1 + 0.4 * blur)) + up, hi = Math.round(r[2] * (1 - 0.4 * blur)) + up; // 범위 (2수는 범위만, 능력이 낮으면 넓게)
       out.push({ id: `o${i}b${k}`, step: 2, title: r[0], chips: r[2] ? [{ text: `지지 ${range(lo, hi)}`, gain: r[2] > 0 }] : [], parent: `o${i}a`, hot: k === 0 ? hot : null }); // 2수
       if (depth >= 3) out.push({ id: `o${i}c${k}`, step: 3, title: r[1], chips: [], parent: `o${i}b${k}`, hot: null }); // 3수 (흐림)
     });

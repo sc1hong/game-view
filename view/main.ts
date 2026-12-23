@@ -35,6 +35,7 @@ import { renderProgressPanel, focusSection } from './progresspanel';
 import { renderSelection, type SelectionInfo } from './selection';
 import { renderHand } from './cardhand';
 import { openChronicle, openNews, openArticle } from './modals';
+import { readingOf } from '../core/forecast'; // 측근 → 나무 읽기 방식 (경험 = 깊이 · 능력 = 정확도 · 충성 = 정직함)
 import { renderRegion } from './regionpanel';
 import { openForecastTree } from './tree';
 import { minimapSvg } from './minimap';
@@ -189,11 +190,6 @@ async function start() {
     mapView.setPreview(v > 0 ? where : [], v < 0 ? where : []); // ▲ / ▼
   }
 
-  // 측근이 읽어 주는 나비효과 깊이 (G-49: 낮으면 2수, 높으면 3수. 지금은 측근 충성도 평균 60 이상이면 3수)
-  function aideDepth(): 2 | 3 {
-    const a = sim.progress.aides; // 측근들
-    return a.length && a.reduce((s, x) => s + x.loyalty, 0) / a.length >= 60 ? 3 : 2; // 평균 충성도
-  }
 
   // 위치 경로 (지도 왼쪽 위): 대한민국 › 시도 › 시군구
   function drawCrumb() {
@@ -257,7 +253,7 @@ async function start() {
     ], `${2026 + sim.nation.turn - 1}년 · ${sim.nation.turn}년차`, nextTurn); // 1턴 = 1년 (G-01 결정 전 임시)
     // 왼쪽
     renderCharacter($('character'), player, mySupport(sim), (findStance(sim.stance)?.name ?? '') + (sim.stance2 ? ` + ${findStance(sim.stance2)?.name}` : '')); // 캐릭터 (주 + 보조 기조)
-    renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview, (d) => openForecastTree(d, aideDepth())); // 결재 안건 (사건 → 대응) + 지도 미리보기 + 나비효과 나무
+    renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview, (d) => openForecastTree(d, readingOf(sim.progress.aides))); // 결재 안건 (사건 → 대응) + 지도 미리보기 + 나비효과 나무
     drawCrumb(); // 위치 경로
     // 지역 현황 서랍 (V-46): 열려 있으면 왼쪽 패널이 캐릭터 · 결재 안건 대신 이것을 보여 줌
     $('left').classList.toggle('region-mode', regionOpen); // 자리 대신하기 (style.css)

@@ -45,7 +45,9 @@ export interface Agenda {
 export interface Aide {
   name: string; // 이름 (가상 인물)
   role: string; // 성향 (정책통 · 조직통 · 언론통 …)
-  loyalty: number; // 충성도 0~100
+  loyalty: number; // 충성도 0~100 → 나무에서 '정직함' (낮으면 자기 가지 숫자를 부풀림)
+  level?: number; // 경험 레벨 1~5 → 나무 '깊이' (3 이상이면 3수, G-49 · sjlee 2026-12-23)
+  ability?: number; // 능력 0~100 → 나무 '정확도' (낮으면 범위가 넓음)
   tip: string; // 지금 하는 조언 (정답 아님, 성향대로 엇갈림)
   unit?: string; // 활동 지역 (있으면 지도 이동)
 }
