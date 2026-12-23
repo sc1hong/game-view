@@ -11,6 +11,10 @@
 
 // 화면 스타일
 import './style.css';
+import { siteScores, hiddenOf, type SiteScore, type SiteInput } from '../core/siting'; // 입지 분석 규칙 (G-66)
+import { siteInputs, SITE_ATTRIBUTION } from '../engine/siting'; // 입지 분석 자료
+import { renderSitePanel } from './siting'; // 입지 분석 창 (V-60)
+import { record } from '../core/chronicle'; // 연대기 기록 (추천 vs 내 선택)
 import { goalOf } from '../core/yearend'; // 연말 목표선 (G-63: 해마다 올라감)
 import { reviewOf } from '../core/review'; // 검토 카드 문장 (G-60)
 // core: 시뮬레이션 진행
@@ -92,7 +96,7 @@ async function start() {
     subtypeOf: (u) => world.unit(u)?.subtype ?? null, // 농어촌 하위 유형
     dongsOf: (u) => world.hierarchy.dongsOf(u).map((id) => ({ id, name: world.hierarchy.dongName(id) })), // 읍면동 (이슈 지점)
     dongPop: (id) => dongPopOf(id)[0], // 읍면동 인구 (기사 {인원} 칸)
-    localFacts: (u) => { const [t, y, o] = popOf(u); const r = youthRatio(u); const bus = busStopsIn(u); return [...(t ? [`우리 구 인구 ${(t / 10000).toFixed(1)}만 명`, `청년 ${Math.round((y / t) * 100)}% · 고령 ${Math.round((o / t) * 100)}% (${ratioStage(r)})`] : []), ...(bus ? [`버스정류장 ${bus.toLocaleString()}곳`] : [])]; }, // 지역 현황 숫자 (검토 카드 근거, G-60)
+    localFacts: (u) => { const [t, y, o] = popOf(u); const who = sim.progress.player.homeUnits.includes(u) ? "우리 구" : (world.unit(u)?.name ?? "이 지역"); const r = youthRatio(u); const bus = busStopsIn(u); return [...(t ? [`${who} 인구 ${(t / 10000).toFixed(1)}만 명`, `${who} 청년 ${Math.round((y / t) * 100)}% · 고령 ${Math.round((o / t) * 100)}% (${ratioStage(r)})`] : []), ...(bus ? [`${who} 버스정류장 ${bus.toLocaleString()}곳`] : [])]; }, // 지역 현황 숫자 (검토 카드 근거, G-60)
     busDensity, // 버스정류장 밀도
     neighborsOf: (owned) => world.neighborsOf(owned), // 독립한 이웃 시도
   };
@@ -204,6 +208,46 @@ async function start() {
     return [...count].map(([u, texts]) => ({ kind: 'mine' as const, lngLat: unitPos.get(u)!, text: String(texts.length), title: `${world.unit(u)?.name ?? ''} — 내 결정 ${texts.length}번\n${texts.slice(-4).join('\n')}`, onClick: () => locate(u) })); // 금 고리 + 횟수
   }
 
+  // ── 입지 분석 (G-66 · V-60): 시설 위치를 고를 때 읍면동마다 점수 → 추천 ①②③ · 내 후보 비교 ──
+  let site: { fac: string; scores: SiteScore[]; inputs: Map<string, SiteInput> } | null = null; // 지금 분석 (없으면 꺼짐)
+  let siteMine: string | null = null; // 내가 고른 후보 동
+  // 분석 켜기 (facId = 지을 시설): 내 지역 읍면동이 후보
+  function openSite(facId: string) {
+    const f = findFacility(facId); if (!f) return; // 시설
+    if (!dongLayer) { loadDongs().then((layer) => { dongLayer = layer; if (mapReady) mapView.setDongs(layer.dongs); if (picking === facId) { openSite(facId); refresh(); } }); return; } // 읍면동 자료가 아직이면 불러온 뒤 열기
+    const dongs = sim.progress.player.homeUnits.flatMap((u) => world.hierarchy.dongsOf(u).map((id) => ({ id, name: world.hierarchy.dongName(id), unit: u, at: dongLayer!.labelOf(id) as [number, number] }))).filter((d) => d.at); // 후보 동
+    const stations = transitStationsGeo(sim.transit).features.map((s) => s.geometry.coordinates as [number, number]); // 역 위치
+    const inputs = siteInputs(dongs, stations); // 보이는 자료
+    site = { fac: facId, scores: siteScores(f, inputs), inputs: new Map(inputs.map((s) => [s.id, s])) }; // 점수
+    siteMine = null; // 내 후보 초기화
+    const home = sim.progress.player.homeUnits[0]; if (unitPos.has(home)) mapView.flyTo(unitPos.get(home)!, 11); // 내 지역으로 확대 (동이 보이게)
+  }
+  // 분석 끄기
+  function closeSite() { site = null; siteMine = null; }
+  // 분석 창 · 지도 칠하기 그리기 (refresh에서)
+  function drawSite() {
+    if (site && !picking) closeSite(); // 고르기가 끝났으면 끔
+    if (!mapReady) return; // 지도 준비 전
+    mapView.setDongScores(site ? Object.fromEntries(site.scores.map((s) => [s.id, s.score])) : null, site ? site.scores.slice(0, 3).map((s) => s.id) : []); // 점수 칠 + 추천 테두리
+    const f = site ? findFacility(site.fac)! : null; // 시설
+    const named = (s: SiteScore) => ({ ...s, name: site!.inputs.get(s.id)!.name }); // 이름 붙이기
+    const mineIdx = site && siteMine ? site.scores.findIndex((s) => s.id === siteMine) : -1; // 내 후보 순위
+    renderSitePanel($('sitepanel'), site && f ? { facility: { icon: f.icon, name: f.name, turns: f.turns, benefit: f.benefit, harm: f.harm ? '이웃 시군구까지' : '그 시군구', nimby: f.nimby }, top: site.scores.slice(0, 3).map(named), mine: mineIdx >= 0 ? { ...named(site.scores[mineIdx]), rank: mineIdx + 1 } : null, total: site.scores.length, source: SITE_ATTRIBUTION } : null,
+      (id) => { const s = site!.inputs.get(id)!; siteMine = id; selectedUnit = s.unit; selectedDong = id; pickAt = s.at; mapView.flyTo(s.at, 12); refresh(); }, // 후보 누르기 → 내 후보
+      () => { const s = site!.inputs.get(siteMine!)!; selectedUnit = s.unit; selectedDong = s.id; pickAt = s.at; place_(s.unit); }, // 이 자리로 정하기
+      () => { picking = null; pickAt = null; closeSite(); refresh(); }); // 그만두기
+  }
+  // 입지 안건에 분석 결과 남기기 (추천 ① vs 내 선택 · 효과 배율 = 적합도 × (1 + 숨은 보정))
+  function annotateSite(d: Decision) {
+    if (!site || !siteMine) return; // 분석 없이 고름
+    const best = site.scores[0], mine = site.scores.find((s) => s.id === siteMine)!; // 추천 ① · 내 선택
+    const inp = site.inputs.get(siteMine)!; // 내 선택 자료
+    const mult = (0.6 + mine.score / 100 * 0.8) * (1 + hiddenOf(sim, siteMine, inp.unit)); // 효과 배율 (0.6 ~ 1.4 × 숨은 보정)
+    d.data = { ...(d.data ?? {}), siteMult: mult.toFixed(2), dong: siteMine }; // 안건에 기록
+    d.desc = `📍 ${inp.name} · 입지 점수 ${mine.score}점 (${site.scores.indexOf(mine) + 1}위 / ${site.scores.length}곳) · ` + d.desc; // 설명에 점수
+    record(sim.chronicle, { turn: sim.nation.turn, kind: 'event', unit: inp.unit, causes: [d.origin], text: `입지 분석: 추천 ① ${site.inputs.get(best.id)!.name}(${best.score}점) vs 내 선택 ${inp.name}(${mine.score}점)` }); // 연대기 (연말 · 엔딩 비교 재료)
+  }
+
   function markers(): MapMarker[] {
     const list: MapMarker[] = sim.progress.projects
       .filter((p) => unitPos.has(p.unit)) // 위치를 아는 사업만
@@ -212,7 +256,8 @@ async function start() {
     sim.decisions.filter((d) => d.kind === 'siting' && !d.locked && d.data?.facility).forEach((d) => { const f = findFacility(d.data!.facility)!; const at = d.data!.at ? (d.data!.at.split(',').map(Number) as [number, number]) : unitPos.get(d.unit!); if (at) list.push({ kind: 'fac-pin', lngLat: at, text: f.icon, title: `${f.name} 후보지 — 왼쪽 결재에서 입지 방식을 고르세요` }); }); // 입지 결재 대기 = 점선 핀
     traces.filter((t) => t.until > Date.now() && unitPos.has(t.unit)).forEach((t) => list.push({ kind: t.kind === 'spread' ? 'trace-ripple' : 'trace', lngLat: unitPos.get(t.unit)!, text: t.icon, title: `지도 흔적: ${t.label}`, delay: t.delay })); // 방금 고른 대응의 흔적 (잠깐)
     if (picking && pickAt && selectedUnit) list.push({ kind: 'fac-pin', lngLat: pickAt, text: findFacility(picking)!.icon, title: '여기에 설치하려면 선택 상자의 "여기에 설치"' }); // 고르는 중 = 누른 자리에 점선 핀
-    const hot = world.unitIds.filter((u) => sim.opinion[u].impact >= 60).slice(0, 8); // 사건 영향이 큰 곳 최대 8곳
+    const nearSet = new Set([...sim.progress.player.homeUnits, ...sim.progress.player.homeUnits.flatMap((u) => ctx.unitNeighbors(u))]); // 내 지역 + 이웃
+    const hot = world.unitIds.filter((u) => sim.opinion[u].impact >= 60 && nearSet.has(u)).sort((a, b) => sim.opinion[b].impact - sim.opinion[a].impact).slice(0, 3); // 현수막은 내 지역 · 이웃 중 영향 큰 3곳만 (겹침 방지, 평가 round 3 — 먼 곳은 신문 3면)
     hot.forEach((u) => list.push({ kind: 'banner', lngLat: unitPos.get(u)!, text: '반대!', title: `${world.unit(u)!.fullName}: 최근 사건` })); // 현수막
     sim.decisions.filter((d) => !d.locked && d.unit && unitPos.has(d.unit)).forEach((d) => list.push({ kind: 'event', lngLat: (d.data?.dong && dongLayer?.labelOf(d.data.dong)) || unitPos.get(d.unit!)!, text: '!', title: `${d.title} (눌러서 기사 보기)`, onClick: () => showArticle(d) })); // 사건 '!' (V-44)
     if (mapOnly) list.push(...mineMarkers()); // 지도만 보기 = 내 성과 층
@@ -351,9 +396,10 @@ async function start() {
         { name: '조직력', value: `${kv[2]}`, delta: kv[2] - kp[2] },
         { name: '자금', value: `${kv[3].toLocaleString()}만`, delta: kv[3] - kp[3], unit: '만' },
       ],
-      todos: sim.decisions.map((d) => ({ label: KIND_LABEL[d.kind] ?? '결재', title: d.title, sub: `${/^📍\s*([^·]+?)\s*·/.exec(d.desc)?.[1] ?? (d.unit ? world.unit(d.unit)?.name ?? '' : '')} · ${d.locked ? `결재함 「${d.options.find((o) => o.id === d.locked)?.label ?? ''}」` : `대응 ${d.options.length}가지`}`, done: !!d.locked, unit: d.unit, required: d.required })),
+      todos: sim.decisions.map((d) => ({ label: KIND_LABEL[d.kind] ?? '결재', title: d.title, sub: `${/^📍\s*(.+?) · /.exec(d.desc)?.[1] ?? (d.unit ? world.unit(d.unit)?.name ?? '' : '')} · ${d.locked ? `결재함 「${d.options.find((o) => o.id === d.locked)?.label ?? ''}」` : `대응 ${d.options.length}가지`}`, done: !!d.locked, unit: d.unit, required: d.required })),
     }, (i) => { openDecisionAt(i); refresh(); }, locate); // 내 지역 한눈에 (V-61)
     renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview, (d) => openForecastTree(d, readingOf(sim.progress.aides), sim.progress.aides.slice(0, 2).map((a) => ({ name: a.name, role: a.role, level: a.level ?? 1, dots: abilityDots(a), ...hitsOf(sim, a.name), honest: a.loyalty >= 50 })), sim.predictions ?? [], sim.nation.turn), { simple: !!sim.unlocked && sim.nation.turn <= 2, traces: isOpen(sim, 'traces'), review: (d, o) => reviewOf(sim, ctx, d, o) }); // 결재 안건 (사건 → 대응) + 지도 미리보기 + 나비효과 나무
+    drawSite(); // 입지 분석 창 · 점수 칠 (V-60)
     drawCrumb(); // 위치 경로
     // 지역 현황 서랍 (V-46): 열려 있으면 왼쪽 패널이 캐릭터 · 결재 안건 대신 이것을 보여 줌
     $('left').classList.toggle('region-mode', regionOpen); // 자리 대신하기 (style.css)
@@ -471,7 +517,7 @@ async function start() {
     if (sim.yearPlan?.facility !== id || sim.yearPlan.placed) return; // 올해 정한 시설만, 한 번
     pickAt = null; // 누른 자리 초기화
     picking = picking === id ? null : id; // 토글
-    if (picking) toast(`${findFacility(id)!.name}: 지도에서 시군구를 누른 뒤 "여기에 설치"를 누르세요. 주홍 점선 = 피해 범위`); // 안내
+    if (picking) { openSite(id); toast(`${findFacility(id)!.name}: 입지 분석 — 진할수록 적합한 동입니다. 추천을 누르거나 지도에서 동을 골라 비교하세요.`); } else closeSite(); // 입지 분석 켜기 (V-60)
     refresh(); // 화면 갱신
   }
 
@@ -484,6 +530,7 @@ async function start() {
       const base = selectedDong && unit === selectedUnit ? world.hierarchy.dongName(selectedDong) : world.unit(unit)!.name; // 역 이름 기본값 (읍면동 이름)
       openLinePick(opts, base.replace(/(동|읍|면|구|시|군)$/, '') || base, gainWord(metroCount(sim, ctx, unit)), (lineId, fromId, name) => {
         const d = siteFacility(sim, ctx, 'subway', unit, at, { line: lineId, from: fromId, name, at }); // 입지 안건 (노선 계획 포함)
+        if (d) annotateSite(d); // 입지 분석 결과
         picking = null; pickAt = null; // 고르기 끝
         toast(d ? '입지 결정 방식을 왼쪽 결재 안건에서 고르세요. 통과하면 노선도에 공사 구간이 생깁니다.' : '올해 설치하기로 정한 시설만, 한 번 놓을 수 있어요.'); // 안내
         refresh(); // 화면 갱신
@@ -491,6 +538,7 @@ async function start() {
       return; // 창에서 고를 때까지
     }
     const d = siteFacility(sim, ctx, picking, unit, pickAt && unit === selectedUnit ? pickAt : undefined); // 입지 안건 만들기 (core, 누른 자리 함께)
+    if (d) annotateSite(d); // 입지 분석 결과 (추천 ① vs 내 선택 · 효과 배율)
     picking = null; pickAt = null; // 고르기 끝
     toast(d ? '입지 결정 방식을 왼쪽 결재 안건에서 고르세요.' : '올해 설치하기로 정한 시설만, 한 번 놓을 수 있어요.'); // 안내
     refresh(); // 화면 갱신
@@ -602,11 +650,14 @@ async function start() {
   mapView.setLabels(world.labels); // 시도 이름표
   mapView.setBasemap(basemap); // 배경 지도
 
-  // 배경 지도 전환 버튼 (지도 오른쪽 위)
+  // 배경 지도 전환 버튼 (위치 경로 아래, 지도만 버튼과 나란히)
   const toggle = document.createElement('button'); // 버튼 만들기
   toggle.className = 'basemap-toggle'; // 꾸미기는 style.css에서
   toggle.textContent = '위성 지도'; // 처음 글자
-  mapEl.appendChild(toggle); // 지도 상자 안에 붙이기
+  const tools = document.createElement('div'); // 위치 경로 아래 도구 줄 (평가 round 3: 지도만 · 위성 지도 · 확대 버튼 겹침 해결)
+  tools.className = 'map-tools'; // 꾸미기는 style.css
+  tools.append(toggle, $('maponly')); // 위성 지도 · 지도만 나란히
+  $('center').appendChild(tools); // 지도 위에 붙이기
   toggle.addEventListener('click', () => {
     basemap = basemap === 'plain' ? 'satellite' : 'plain'; // 민무늬 ↔ 위성 전환
     mapView.setBasemap(basemap); // 지도에 적용
@@ -616,6 +667,7 @@ async function start() {
   // 시군구 클릭: 선택 (같은 곳을 다시 누르면 해제, 크게 확대했으면 읍면동도)
   mapView.onUnitClick((id, dong, at) => {
     if (picking) pickAt = at; // 시설 고르는 중이면 누른 자리 기억 → 바로 핀 (임시)
+    if (picking && site && dong && site.inputs.has(dong)) siteMine = dong; // 입지 분석: 누른 동 = 내 후보
     if (selectedUnit === id && selectedDong === dong && !picking) { selectedUnit = null; selectedDong = null; } // 같은 곳 → 해제
     else { selectedUnit = id; selectedDong = dong; } // 새로 선택
     refresh(); // 화면 갱신

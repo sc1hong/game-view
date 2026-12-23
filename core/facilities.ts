@@ -151,6 +151,7 @@ export function resolveSiting(sim: Sim, ctx: SimContext, d: Decision, method: st
     id: `PJ-${entry.id}`, name: `${f.name} (${where.split(' ').pop()})`, unit, // 사업 이름 = 시설 + 시군구
     progress: 0, turnsLeft: f.turns + extraTurns, risk: opp > 50, facility: f.id, // 기간 · 위험 신호
     ...(d.data?.at ? { at: d.data.at.split(',').map(Number) as [number, number] } : {}), // 놓은 자리
+    ...(d.data?.siteMult ? { siteMult: Number(d.data.siteMult) } : {}), // 입지 효과 배율 (입지 분석)
   };
   sim.progress.projects.push(project); // 진행 중 사업에 추가
   if (d.data?.station) startStation(sim, JSON.parse(d.data.station) as StationPlan, unit, project.id); // 지하철역: 노선도에 공사 중 역 · 구간 (점선)
@@ -166,13 +167,13 @@ export function completeFacility(sim: Sim, ctx: SimContext, p: Project): string[
   const before = f.id === 'subway' ? metroCount(sim, ctx, p.unit) : 0; // 지하철역: 완공 전 그 시군구 역 수
   const st = f.id === 'subway' ? finishStation(sim, p.id) : undefined; // 노선도: 공사 중 → 완공 (실선)
   if (f.id === 'subway') { // 지하철역: 역이 없는 동네일수록 효과 큼 · 이웃도 조금 · 집값 ↑ → 원주민 불만
-    shiftTruth(sim.opinion[p.unit], +stationGain(before)); // 그 시군구
+    shiftTruth(sim.opinion[p.unit], +stationGain(before) * (p.siteMult ?? 1)); // 그 시군구 (입지 배율)
     ctx.unitNeighbors(p.unit).forEach((u) => shiftTruth(sim.opinion[u], +1)); // 이웃 (역세권이 번짐)
     sim.opinion[p.unit].fuel = clamp(sim.opinion[p.unit].fuel + 3); // 집값 ↑ → 세입자 · 원주민 불만 (성공의 비용)
   } else {
     const benefitUnits = f.benefit === '전국' ? ctx.unitIds : f.benefit === '광역' ? ctx.unitIds.filter((u) => ctx.sidoOf(u) === sido) : [p.unit]; // 이익 범위
     const gain = f.benefit === '전국' ? 1 : f.benefit === '광역' ? 3 : 6; // 넓게 퍼질수록 1인당 이익은 작음
-    benefitUnits.forEach((u) => shiftTruth(sim.opinion[u], +gain)); // 이익 지역 민심 상승
+    benefitUnits.forEach((u) => shiftTruth(sim.opinion[u], +gain * (u === p.unit ? p.siteMult ?? 1 : 1))); // 이익 지역 민심 상승 (설치 시군구는 입지 배율)
   }
   if (f.nimby && sim.nation.local[p.unit]) sim.nation.local[p.unit].damage += 1; // 기피 시설: 피해 누적 +1 ("또 우리냐")
   (sim.built ??= []).push({ facility: f.id, unit: p.unit, at: p.at, turn: sim.nation.turn }); // 완공 시설 → 지도에 계속 남음

@@ -104,7 +104,7 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
   const sens = t.foreign ? sensitivity(t.foreign, ctx.tagsOf(unit)) : 0; // 지역 외신 민감도 (0 ~ 3)
   const scale = t.shock ? (w <= -2 ? 1.5 : w < 0 ? 1 : 0.5) : t.foreign ? sens / 2 : 1; // 무대응 대가 크기 (크게 맞는 곳일수록 큼)
   const none: Effect = { ...t.none, ...(t.none.fuel ? { fuel: Math.round(t.none.fuel * scale) } : {}), ...(t.none.support ? { support: Math.round(t.none.support * scale) } : {}) }; // 무대응 효과 (크기 반영)
-  const badge = t.shock ? `[전국 충격 · ${SHOCK_NAME[t.shock]} · 우리 지역 ${w <= -2 ? '크게 맞음' : w < 0 ? '보통' : w > 0 ? '오히려 기회' : '영향 적음'}] ` : t.foreign ? `[지역 외신 · ${FOREIGN_NAME[t.foreign]} · 민감도 ${'●'.repeat(sens)}${'○'.repeat(3 - sens)}] ` : ''; // 외신 2층 표시
+  const badge = t.national ? `[전국 · ${t.national}] ` : t.shock ? `[전국 충격 · ${SHOCK_NAME[t.shock]} · 우리 지역 ${w <= -2 ? '크게 맞음' : w < 0 ? '보통' : w > 0 ? '오히려 기회' : '영향 적음'}] ` : t.foreign ? `[지역 외신 · ${FOREIGN_NAME[t.foreign]} · 민감도 ${'●'.repeat(sens)}${'○'.repeat(3 - sens)}] ` : ''; // 외신 2층 표시
   const dongs = ctx.dongsOf(unit); // 그 시군구의 읍면동
   const dong = dongs.find((x) => { const base = x.name.replace(/[동읍면]$/, '').replace(/[0-9·.]+$/, ''); return base.length >= 2 && rough.includes(base); }) ?? (dongs.length ? dongs[Math.floor(random() * dongs.length)] : undefined); // 이슈 지점 (제목에 동 이름이 있으면 그 동, 아니면 시드 난수 · 평가 round 2)
   const slots = makeSlots(sim, ctx, unit, dong, t.news ?? {}, random); // 기사 칸 값 (P-32: {동} {시설} {금액} {인원} {인물} {이웃구})
@@ -129,7 +129,7 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
   const a1 = sim.progress.aides[0]; // 측근 1
   const a2 = sim.progress.aides[1]; // 측근 2
   return {
-    id: entry.id, kind: 'issue', icon: t.kind, title, desc: (dong ? `📍 ${dong.name} · ` : '') + badge + fillSlots(t.desc, slots), quote, unit, origin: entry.id, options, severity: 1, catalogId: t.id, required: t.calendar || undefined, // 안건 (정기 사건 = 필수 과제)
+    id: entry.id, kind: 'issue', icon: t.kind, title, desc: (dong ? `📍 ${dong.name} · ` : '') + fillSlots(t.desc, slots), badge: badge.trim().replace(/^\[|\]$/g, '') || undefined, quote, unit, origin: entry.id, options, severity: 1, catalogId: t.id, required: t.calendar || undefined, // 안건 (정기 사건 = 필수 과제)
     tips: [
       ...(a1 ? [{ who: `${a1.name} · ${a1.role}`, text: `「${t.responses[1]?.label ?? t.responses[0].label}」 쪽이 뒤탈이 적습니다.` }] : []), // 엇갈리는 조언 1
       ...(a2 ? [{ who: `${a2.name} · ${a2.role}`, text: `「${t.responses[0].label}」로 확실히 하시죠. 우리 표가 거기 있어요.` }] : []), // 엇갈리는 조언 2
@@ -178,6 +178,7 @@ function whenOk(w: When, sim: Sim): boolean {
 //   직전 턴과 같은 축 × 0.4 · 지역 외신 = 민감도 × 0.7 · 전국 충격 = 4턴 간격 0.6
 function weightOf(t: EventTemplate, sim: Sim, ctx: SimContext, lastAxes: Set<number>): number {
   if (t.calendar) return 0; // 정기 사건은 달력이 띄움 (spawnTemplate)
+  if (t.national) return 0; // 전국 · 국외 사건은 나라 상태 주사위가 띄움 (core/nation.ts)
   if ((t.stage ?? 1) !== PLAYER_STAGE) return 0; // 지금 자리의 사건만
   if (t.after && !(sim.catalogDone ?? []).includes(t.after)) return 0; // 앞 사건을 먼저 겪어야 함
   const since = sim.nation.turn - (sim.catalogSeen?.[t.id] ?? -99); // 마지막으로 뜬 뒤 지난 턴

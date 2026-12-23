@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "build:map": "node scripts/build-map.mjs",
     "build:transit": "node scripts/build-transit.mjs",
-    "build:pop": "node scripts/build-pop.mjs"
+    "build:pop": "node scripts/build-pop.mjs",
+    "build:news": "node scripts/build-event-news.mjs"
   },
   "dependencies": {
     "maplibre-gl": "^5.0.0",

@@ -10,6 +10,7 @@
 
 // 필요한 타입 · 도구 가져오기
 import type { Sim, SimContext, NewsItem } from './sim-types';
+import { nationLine } from './nation'; // 나라 상황 한 줄 (P-33)
 import { CATALOG } from './catalog';
 import { shockWeight, sensitivity } from './shocks';
 import { TRADE_ITEMS } from './trade';
@@ -65,7 +66,7 @@ export function buildPaper(sim: Sim, ctx: SimContext): PaperPage[] {
   for (const d of sim.decisions) {
     const t = CATALOG.find((x) => x.id === d.catalogId); // 사건 틀
     const chosen = d.locked ? d.options.find((o) => o.id === d.locked)?.label : undefined; // 고른 대응
-    const base: PaperItem = { headline: d.title, desc: d.desc.replace(/^📍[^·]*·\s*/, '').replace(/^\[[^\]]*\]\s*/, '') + (d.quote ? ` ${d.quote}` : ''), unit: d.unit, decisionId: d.id, pending: !d.locked, done: chosen }; // 공통 (설명 앞 [배지]는 떼고 배지로)
+    const base: PaperItem = { headline: d.title, desc: d.desc.replace(/^📍.+? · /, '').replace(/^\[[^\]]*\]\s*/, '') + (d.quote ? ` ${d.quote}` : ''), unit: d.unit, decisionId: d.id, pending: !d.locked, done: chosen }; // 공통 (설명 앞 [배지]는 떼고 배지로)
     if (t?.shock) { // 전국 충격 → 2면
       const w = shockWeight(t.shock, homeTags); // 우리 지역 가중치
       pages[2].push({ ...base, badge: `우리 지역 영향: ${w <= -2 ? '큼' : w < 0 ? '작음' : w > 0 ? '오히려 기회' : '거의 없음'}`, badgeTone: w <= -2 ? 'hot' : 'muted' });
@@ -91,6 +92,7 @@ export function buildPaper(sim: Sim, ctx: SimContext): PaperPage[] {
   }
   // ③ 매 분기 고정 단신 (사건이 없는 분기에도 전국 · 국제 면이 비지 않게)
   const hot = ctx.unitIds.filter((u) => sim.opinion[u].fuel > 50).length; // 불만이 크게 쌓인 시군구 수
+  const nl = nationLine(sim); if (nl) pages[2].push({ headline: nl, small: true, badge: '나라 상황', badgeTone: 'muted' }); // 나라 상황 띠 (P-33: 경기 · 안보 긴장 · 재난 위험)
   pages[2].push({ headline: `정부 지지율 ${Math.round(sim.nation.stats.support)}% — 전국 ${ctx.unitIds.length}곳 중 ${hot}곳에서 불만 고조`, small: true }); // 나라 형편
   const mover = [...TRADE_ITEMS].sort((a, b) => Math.abs(sim.trade.trend[b.id] ?? 0) - Math.abs(sim.trade.trend[a.id] ?? 0))[0]; // 가장 크게 움직인 수출 품목
   const tr = Math.round(sim.trade.trend[mover.id] ?? 0); // 변화

@@ -14,6 +14,8 @@ export type Means = '구의회 발언' | '조례 발의' | '현장 방문' | '�
 // 필요한 타입 가져오기
 import type { ShockKind, ForeignKind } from './shocks';
 import type { NewsSpec } from './newsfill'; // 기사 칸 재료 (P-32)
+import { NATION_EVENTS } from './nation'; // 전국 · 국외 사건 E-123 ~ 131 (P-33)
+import { EVENT_NEWS } from './event-news'; // 사건 기사 문장 116개 (P-35, docs/research/event-news.md에서 생성)
 import { MORE_EVENTS } from './catalog-more';
 import { LOCAL_EVENTS } from './catalog-local';
 
@@ -57,6 +59,7 @@ export interface EventTemplate {
   subtype?: '농촌' | '어촌' | '섬' | '산촌'; // 농어촌 하위 유형 (맞으면 무게 × 1.5, 다르면 안 나옴)
   when?: When; // 상황 조건 (맞을 때만 등장)
   variants?: Record<string, string>; // 태그별 변형 제목 (내 지역 태그 중 먼저 맞는 것)
+  national?: string; // 전국 · 국외 사건 이름 (예: 지진 — core/nation.ts의 나라 상태 주사위만 띄움, 배지 '전국 · 지진')
   news?: NewsSpec; // 기사 칸 재료 (P-32: {금액} 범위 · {시설} 종류 · {인물} 소속 · 인용) — 제목 · 설명의 {동} {시설} {금액} {인원} {인물} {이웃구} 칸을 채움
 }
 
@@ -164,4 +167,6 @@ const META: Record<string, [string, number[]]> = {
 };
 
 // 전체 사건 틀 (E-01 ~ E-122 + 정기 C-01) — 기존 사건에는 META의 대상 · 축을 붙임
-export const CATALOG: EventTemplate[] = [...BASE, ...MORE_EVENTS, ...LOCAL_EVENTS].map((t) => (META[t.id] && !t.object ? { ...t, object: META[t.id][0], axes: META[t.id][1] } : t));
+export const CATALOG: EventTemplate[] = [...BASE, ...MORE_EVENTS, ...LOCAL_EVENTS, ...NATION_EVENTS]
+  .map((t) => (META[t.id] && !t.object ? { ...t, object: META[t.id][0], axes: META[t.id][1] } : t))
+  .map((t) => (EVENT_NEWS[t.id] ? { ...t, ...EVENT_NEWS[t.id], variants: undefined } : t)); // 기사 문장 덮어쓰기 (P-35: 제목 · 설명 · 기사 칸, 옛 태그별 변형 제목은 새 제목으로 대신)

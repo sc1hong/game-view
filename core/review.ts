@@ -12,6 +12,7 @@
 // 필요한 타입 · 도구 가져오기
 import type { Sim, SimContext, Decision } from './sim-types';
 import { CATALOG } from './catalog';
+import { withJosa } from './josa'; // 받침에 맞는 조사
 
 // 검토 카드 내용
 export interface Review {
@@ -28,7 +29,7 @@ const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >
 const pickFrame = (frames: string[], key: string) => frames[hash(key) % frames.length];
 
 // 동 이름 (안건 설명 앞 "📍 ○○동 ·"에서)
-const dongOf = (d: Decision) => /^📍\s*([^·]+?)\s*·/.exec(d.desc)?.[1] ?? '우리 동네';
+const dongOf = (d: Decision) => /^📍\s*(.+?) · /.exec(d.desc)?.[1] ?? '우리 동네';
 
 // 검토 카드 만들기 (optId = 살펴보는 선택지)
 export function reviewOf(sim: Sim, ctx: SimContext, d: Decision, optId: string): Review {
@@ -36,6 +37,7 @@ export function reviewOf(sim: Sim, ctx: SimContext, d: Decision, optId: string):
   const fx = o.fx ?? {}; // 효과
   const key = d.id + o.id; // 틀 고르기 열쇠
   const dong = dongOf(d); // 동 이름
+  const obj = CATALOG.find((t) => t.id === d.catalogId)?.object ?? '이번 일'; // 사건 대상 (예: 소각장 증설 — 장단 문장에 넣음, 평가 round 3)
   const facts = d.unit && ctx.localFacts ? ctx.localFacts(d.unit) : []; // 지역 현황 숫자 (예: "인구 48만 명")
   const fact = (i: number) => (facts.length ? ` — ${facts[i % facts.length]}` : ''); // 근거 붙이기
   const good: [number, string][] = [], bad: [number, string][] = []; // [크기, 문장]
@@ -46,12 +48,12 @@ export function reviewOf(sim: Sim, ctx: SimContext, d: Decision, optId: string):
   if ((fx.fuel ?? 0) < 0) good.push([-fx.fuel!, `쌓인 불만이 가라앉을 수 있다${fact(1)}`]);
   if ((fx.fuel ?? 0) > 0) bad.push([fx.fuel!, pickFrame(['불만이 쌓여 민원 · 집회로 번질 수 있다', '주민 단톡방이 들끓을 수 있다', '다음 분기 민원이 늘 수 있다'], key)]);
   // 자금 · 조직 · 언론
-  if ((fx.funds ?? 0) < 0) bad.push([-fx.funds! / 100, `정치 자금 ${(-fx.funds!).toLocaleString()}만 원이 든다`]);
+  if ((fx.funds ?? 0) < 0) bad.push([-fx.funds! / 100, `${obj} 준비에 정치 자금 ${(-fx.funds!).toLocaleString()}만 원이 묶인다`]);
   if ((fx.funds ?? 0) > 0) good.push([fx.funds! / 100, `자금 ${fx.funds!.toLocaleString()}만 원이 들어온다`]);
-  if ((fx.org ?? 0) > 0) good.push([fx.org!, '사무실 · 조직이 단단해진다']);
-  if ((fx.org ?? 0) < 0) bad.push([-fx.org!, `일손이 빠진다 (조직력 −${-fx.org!})`]);
-  if ((fx.press ?? 0) > 0) good.push([fx.press!, '지역 언론이 호의적으로 다룰 수 있다']);
-  if ((fx.press ?? 0) < 0) bad.push([-fx.press!, '비판 기사가 나올 수 있다']);
+  if ((fx.org ?? 0) > 0) good.push([fx.org!, `${obj}에 함께 나선 주민 모임이 내 조직으로 남을 수 있다`]);
+  if ((fx.org ?? 0) < 0) bad.push([-fx.org!, `보좌진이 ${obj}에 묶여 다른 민원이 밀릴 수 있다`]);
+  if ((fx.press ?? 0) > 0) good.push([fx.press!, `지역 신문이 ${obj} 대응을 '발 빠른 구의원'으로 다룰 수 있다`]);
+  if ((fx.press ?? 0) < 0) bad.push([-fx.press!, `${withJosa(obj, '를')} 두고 '구의원이 뭘 했나'라는 기사가 나올 수 있다`]);
   // 기조
   if (o.stance === 'fit' || o.stance === 'fit2') good.push([1.5, '내 기조와 맞아 신념이 굳어진다']);
   if (o.stance === 'clash') bad.push([1.5, '기조와 어긋나 지지층이 실망할 수 있다']);

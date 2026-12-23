@@ -8,6 +8,7 @@
 
 // 필요한 타입 · 도구 가져오기
 import type { Sim, SimContext, Decision, SimSetup } from './sim-types';
+import { updateNation, nationRoll } from './nation'; // 전국 · 국외 사건 + 나라 상태 (P-33)
 import { createGame, applyPolicy, findPolicy } from './game';
 import { TAG_EFFECTS, REPRESSION_PER_SECURITY } from './policies';
 import { advanceProgress } from './progress';
@@ -203,6 +204,10 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
   msgs.push(...stepTrade(sim, ctx, random)); // 세계 무역
   msgs.push(...accumulateNeeds(sim, ctx)); // 시설 수요 · 대란
   if (quarterOf(sim.nation.turn) === 4) msgs.push(...spawnTemplate(sim, ctx, random, 'C-01')); // 4분기: 연말 필수 과제 (구 예산안 심의, G-57)
+  const tense = sim.decisions.some((d) => ['E-48', 'E-127', 'E-131'].includes(d.catalogId ?? '')) || sim.chronicle.some((e) => e.turn === turn && /북한|교전|미사일/.test(e.text)); // 이번 턴 안보 사건
+  updateNation(sim, sim.nation.turn, sim.lastShock === turn, tense); // 나라 상태 갱신 (P-33)
+  const natId = turn >= 2 && !(yearOf(turn) === 4 && isYearEnd(turn)) ? nationRoll(sim, sim.nation.turn, random) : null; // 전국 · 국외 사건 (나라 상태가 확률을 정함, 임기당 3 ~ 4건)
+  if (natId) msgs.push(...spawnTemplate(sim, ctx, random, natId)); // 우리 구에 떨어진 모습으로 결재
   const want = Math.min(1 + Math.floor(random() * 3), isOpen(sim, 'agenda3') ? 3 : 2); // 이번 턴 사건 1 ~ 3개 (G-41 ①, 1년차는 최대 2건 · 2년차부터 3건 — 단계적 공개)
   msgs.push(...spawnIssues(sim, ctx, random, Math.max(sim.decisions.length ? 0 : 1, want - sim.decisions.length))); // 이미 떠 있는 안건만큼 빼고 새 사건
 

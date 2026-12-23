@@ -10,6 +10,7 @@
 // 필요한 타입 · 도구 가져오기
 import type { Decision, Seed, Sim, SimContext } from './sim-types';
 import { record } from './chronicle';
+import { withJosa } from './josa'; // 받침에 맞는 조사
 import { sectionOf } from './paper'; // 신문 지면 판정 (G-58)
 import { routeProtest, protestAllowed, buildProtestDecision } from './protests'; // 시위 라우팅 · 원인별 선택지 (P-31)
 import { shiftTruth } from './opinion';
@@ -100,17 +101,21 @@ export function rollIncidents(sim: Sim, ctx: SimContext, random: () => number): 
   }
 
   // ③ 공기 단축 제안 (사업이 있을 때 턴마다 20%)
-  const longOnes = sim.progress.projects.filter((p) => p.turnsLeft >= 3); // 남은 기간이 긴 사업
-  if (longOnes.length && random() < 0.2) {
+  const seen = (sim.shortcutSeen ??= {}); // 사업 → 제안 받은 턴 (평가 round 3: 같은 사업 연속 제안 막기)
+  const lastAny = Math.max(-99, ...Object.values(seen)); // 마지막 제안 턴
+  const longOnes = sim.progress.projects.filter((p) => p.turnsLeft >= 3 && seen[p.id] === undefined); // 남은 기간이 길고 아직 제안 안 받은 사업 (사업마다 한 번)
+  if (longOnes.length && turn - lastAny >= 4 && random() < 0.2) { // 아무 사업이든 4턴(1년)에 한 번까지
     const p = pick(longOnes, random); // 사업 하나 고르기
+    seen[p.id] = turn; // 제안 기록
+    const cut = Math.max(1, Math.floor(p.turnsLeft / 2)); // 앞당길 분기 수
     const entry = record(sim.chronicle, { turn, kind: 'event', unit: p.unit, causes: [], text: `「${p.name}」 시공사가 공기 단축을 제안했다.` }); // 연대기
     sim.decisions.push({
       id: entry.id, kind: 'shortcut', unit: p.unit, origin: entry.id, // 결재 안건 (ID = 사건 기록 ID)
       title: `「${p.name}」 공기 단축 제안`,
-      desc: `시공사가 공사를 크게 앞당길 수 있다고 한다. 임기 안에 완공하면 내 공적이 된다. 남은 기간 ${p.turnsLeft}턴.`,
+      desc: `완공까지 ${p.turnsLeft}분기 남은 「${p.name}」${withJosa(p.name, '을').slice(p.name.length)} 시공사가 ${cut}분기 앞당기겠다고 제안했다. 야간 · 주말 공사를 늘리는 조건이라 인근 주민은 소음을, 감리단은 품질을 걱정한다.`, // 사실만 (규칙 문장은 선택지 설명으로, 평가 round 3)
       options: [
-        { id: 'rush', label: '공기 단축', hint: '빨리 끝난다' }, // 단축 (숨은 부실 씨앗)
-        { id: 'normal', label: '원래대로', hint: '예정대로 간다' }, // 정상
+        { id: 'rush', label: '공기 단축', hint: '임기 안에 완공하면 내 공적 — 대신 부실 위험' }, // 단축 (숨은 부실 씨앗)
+        { id: 'normal', label: '원래대로', hint: '예정대로 — 공을 후임과 나눌 수 있음' }, // 정상
       ],
       tips: [
         { who: `${aide(sim, '조직통')} · 조직통`, text: '임기 안에 테이프 커팅하셔야죠.' }, // 엇갈리는 조언 1

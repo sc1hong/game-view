@@ -690,7 +690,7 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 
 /* 검토 카드 (G-60 · V-58): 살펴보기 → [이걸로 결재] — 결정 패널 안 · 기사 화면 오른쪽 */
 .choice.reviewing { border-color: var(--meok); box-shadow: inset 3px 0 0 var(--meok); background: #FFFEFB; }
-.choice .seen-mark { font: 700 10px var(--font-body, inherit); font-style: normal; background: var(--hanji2); color: var(--meok2); border-radius: 3px; padding: 0 4px; align-self: flex-start; }
+.choice .seen-mark { font: 700 12px var(--font-body, inherit); font-style: normal; background: var(--hanji2); color: var(--meok2); border-radius: 3px; padding: 0 4px; align-self: flex-start; }
 .rv-hint { font-size: var(--t-xs); color: var(--meok2); margin: 6px 0 0; }
 .review-in { position: relative; margin-top: 8px; border: 1.5px solid var(--meok); border-radius: 8px; background: #FFFEFB; padding: 10px 12px 0; }
 .rv-why { font-size: var(--t-xs); color: var(--meok2); margin-bottom: 6px; }
@@ -714,7 +714,7 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 .news-review .rv-tabs { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px 0; }
 .news-review .rv-tabs button { position: relative; text-align: left; background: none; border: 1px solid #DCD6CA; border-radius: 6px; padding: 5px 8px; font-size: var(--t-xs); font-weight: 700; color: var(--meok2); cursor: pointer; }
 .news-review .rv-tabs button.on { border-color: var(--meok); color: var(--meok); background: var(--hanji); }
-.news-review .rv-tabs button em { position: absolute; top: 4px; right: 6px; font: 700 10px inherit; font-style: normal; background: var(--hanji2); border-radius: 3px; padding: 0 4px; display: none; }
+.news-review .rv-tabs button em { position: absolute; top: 4px; right: 6px; font: 700 12px inherit; font-style: normal; background: var(--hanji2); border-radius: 3px; padding: 0 4px; display: none; }
 .news-review .rv-tabs button.seen em { display: block; }
 .news-review .rv-body { padding: 8px 12px; overflow: auto; }
 .news-review .rv-cols { grid-template-columns: 1fr; gap: 6px; }
@@ -740,8 +740,8 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 .gl-kpi .rd { text-align: right; color: var(--meok2); } .gl-kpi .rd.up { color: var(--meok); font-weight: 700; }
 .gl-todos .todo { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; background: #FFFEFB; border: 1px solid #DCD6CA; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; cursor: pointer; }
 .gl-todos .todo:hover { border-color: var(--meok); }
-.gl-todos .todo .ti { width: 32px; height: 30px; flex: none; border-radius: 6px; background: var(--frame); color: var(--on-frame); display: grid; place-items: center; font: 700 11.5px var(--font-body); }
-.gl-todos .todo .tt { flex: 1; min-width: 0; } .gl-todos .todo .tt b { display: block; font-size: var(--t-xs); line-height: 1.35; } .gl-todos .todo .tt span { font-size: 11.5px; color: var(--meok2); }
+.gl-todos .todo .ti { width: 36px; height: 30px; flex: none; border-radius: 6px; background: var(--frame); color: var(--on-frame); display: grid; place-items: center; font: 700 12px var(--font-body); }
+.gl-todos .todo .tt { flex: 1; min-width: 0; } .gl-todos .todo .tt b { display: block; font-size: var(--t-xs); line-height: 1.35; } .gl-todos .todo .tt span { font-size: 12px; color: var(--meok2); }
 .gl-todos .todo .loc { width: 28px; height: 28px; flex: none; border: 1px solid #CFC7B8; border-radius: 50%; display: grid; place-items: center; color: var(--meok); }
 .gl-todos .todo .loc:hover { border-color: var(--meok); background: var(--hanji); }
 .gl-todos .todo.done { opacity: .55; } .gl-todos .todo.done .tt b { text-decoration: line-through; } .gl-todos .todo.done .ti { background: var(--hanji2); color: var(--meok2); }
@@ -754,8 +754,37 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 
 /* ===== 지도만 보기 (V-59 · G-62 ①) + 내 성과 층 ===== */
 #maponly { position: absolute; left: 12px; top: 52px; z-index: 5; background: var(--frame); color: var(--on-frame); border: 1px solid #000; border-radius: 8px; padding: 5px 10px; font-size: var(--t-xs); box-shadow: var(--shadow); cursor: pointer; }
-#maponly kbd { font: 700 10px var(--font-body); border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 4px; opacity: .8; }
+#maponly kbd { font: 700 12px var(--font-body); border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 4px; opacity: .8; }
 #maponly.on { background: var(--on-frame); color: var(--meok); }
 body.map-only #app { grid-template-columns: var(--rail-w) 0 1fr; }
 body.map-only #left, body.map-only #decision, body.map-only #right, body.map-only #hand { display: none !important; }
 .mk-mine { width: 26px; height: 26px; display: grid; place-items: center; border: 3px solid var(--gold); border-radius: 50%; background: rgba(255,255,255,.92); color: var(--meok); font: 700 var(--t-xs) var(--font-body); box-shadow: 0 0 0 3px rgba(255,255,255,.7), 0 1px 4px rgba(0,0,0,.3); cursor: pointer; } /* 내 성과 = 금 고리 + 결정 횟수 */
+
+/* 지도 왼쪽 위 도구 줄 (평가 round 3: 위치 경로 아래에 위성 지도 · 지도만을 나란히, 확대 버튼은 오른쪽 아래) */
+.map-tools { position: absolute; left: var(--gap); top: calc(var(--gap) + 42px); z-index: 5; display: flex; gap: 6px; align-items: center; }
+.map-tools .basemap-toggle, .map-tools #maponly { position: static; }
+#center .maplibregl-ctrl-bottom-right { margin-bottom: 34px; } /* 출처 줄 위로 */
+
+/* ===== 입지 분석 창 (V-60 · G-66) ===== */
+#sitepanel { position: absolute; right: 64px; top: 64px; bottom: 60px; width: 340px; z-index: 7; display: none; flex-direction: column; background: rgba(251,248,242,.98); border: 1.5px solid var(--meok); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+#sitepanel.open { display: flex; }
+.st-head { display: flex; align-items: center; gap: 8px; background: var(--frame); color: var(--on-frame-2); padding: 8px 12px; font-size: var(--t-xs); }
+.st-head b { color: var(--on-frame); font: 700 var(--t-s) var(--font-title); }
+.st-x { margin-left: auto; background: none; border: 0; color: var(--on-frame); font-size: var(--t-m); cursor: pointer; }
+.st-what { padding: 8px 12px; font-size: var(--t-xs); border-bottom: 1px solid var(--line); line-height: 1.5; } .st-what em { font-style: normal; color: var(--meok2); }
+.st-body { flex: 1; overflow: auto; padding: 6px 12px; }
+.st-body h5 { margin: 8px 0 4px; font: 700 var(--t-xs) var(--font-title); } .st-body h5 small { font: 400 12px var(--font-body); color: var(--meok2); }
+.st-row { width: 100%; display: grid; grid-template-columns: 34px 1fr 90px 28px; align-items: center; gap: 4px 6px; text-align: left; background: #FFFEFB; border: 1px solid #DCD6CA; border-radius: 8px; padding: 6px 8px; margin-bottom: 5px; cursor: pointer; font-size: var(--t-xs); }
+.st-row:hover, .st-row.on { border-color: var(--meok); }
+.st-row.mine { border: 2px solid var(--gold); } /* 내 후보 = 금 (내 것 표식) */
+.st-rank { font: 700 var(--t-s) var(--font-title); } .st-name { font-weight: 700; }
+.st-bar { height: 7px; border-radius: 4px; background: var(--hanji2); overflow: hidden; } .st-bar i { display: block; height: 100%; background: var(--meok); }
+.st-row ul { grid-column: 1 / -1; margin: 2px 0 0; padding-left: 16px; color: var(--meok2); font-size: 12px; line-height: 1.45; }
+.st-empty, .st-note { font-size: 12px; margin: 4px 0; } .st-note { color: var(--meok2); }
+.st-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); } .st-foot small { flex: 1; font-size: 12px; color: var(--meok2); line-height: 1.35; }
+
+/* 내가 지은 곳 (G-66 · V-63, 금 = 내 것 표식): 공사 중 = 금 점선 네모 + 남은 턴, 완공 = 금 실선 네모 + 시설 아이콘 (계속 남음) */
+.mk-fac-build, .mk-fac-done { border-radius: 6px; }
+.mk-fac-build { border: 2.5px dashed var(--gold); background: rgba(255,255,255,.92); }
+.mk-fac-build small { background: var(--meok); }
+.mk-fac-done { border: 3px solid var(--gold); background: #fff; }

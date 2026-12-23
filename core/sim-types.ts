@@ -6,6 +6,7 @@
 
 // 필요한 타입 가져오기
 import type { GameState } from './types';
+import type { NationState } from './nation'; // 나라 상태 (P-33)
 import type { Progress } from './progress';
 import type { UnitOpinion } from './opinion';
 import type { ChronicleEntry } from './chronicle';
@@ -39,6 +40,7 @@ export interface Decision {
   unit?: string; // 관련 시군구 코드
   options: DecisionOption[]; // 선택지 2~5개
   tips: { who: string; text: string }[]; // 측근 팁 (엇갈리는 의견)
+  badge?: string; // 외신 · 전국 충격 배지 글 (본문과 따로, 평가 round 3)
   quote?: string; // 기사 인용 한 문장 (가상 인물, P-32 — 신문 · 기사 보기에만)
   origin: string; // 이 안건을 만든 연대기 기록 ID (되짚기 연결)
   data?: Record<string, string>; // 추가 정보 (시설 ID, 사업 ID 등)
@@ -100,6 +102,7 @@ export interface Sim {
   causeAxes?: Record<string, number[]>; // 연대기 기록 → 딜레마 축 (시위 원인 묶음 판정, core/protests.ts)
   causeObjects?: Record<string, string>; // 연대기 기록 → 원인 대상 (예: 소각장 증설)
   protestSeen?: Record<string, number>; // 시위 원인 묶음 → 마지막으로 결재에 올린 턴 (8턴 쿨다운)
+  shortcutSeen?: Record<string, number>; // 사업 ID → 공기 단축 제안을 받은 턴 (사업마다 한 번 · 1년에 한 번)
   extraNews?: NewsItem[]; // 다음 신문에 실을 기사 (먼 지역 시위 묶음 → 3면)
   mapHistory?: { label: string; poll: Record<string, number> }[]; // 해마다 찍은 여론 지도 (엔딩 4년 지도)
   track: HomeTrack; // 내 지역 기록 (V-46 지역 현황: 6턴 꺾은선 · 내 기여분)
@@ -108,6 +111,7 @@ export interface Sim {
   setup: SimSetup; // 시작 화면에서 고른 것 (세이브 슬롯 표시 · 다시 하기용)
   catalogDone?: string[]; // 대응을 고른 사건 틀 ID (이어지는 사건 E-43 · E-46 · E-50 조건, 옛 세이브에는 없음)
   lastShock?: number; // 마지막 전국 충격이 난 턴 (자주 나지 않게)
+  nstate?: NationState; // 나라 상태 3개: 경기 · 안보 긴장 · 재난 위험 (숨은 변수, core/nation.ts)
   trust?: number; // 당 신임 0~100 (시작 50, 연말 결산으로 오르내림, G-57)
   missStreak?: number; // 연간 목표 연속 미달 횟수 (2 이상 = 공천 위험)
   yearStart?: YearStart; // 올해 1분기 시작 사진 (연말 비교용)

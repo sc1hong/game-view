@@ -75,11 +75,11 @@ export function openArticle(a: ArticleData, onChoose: (optionId: string) => void
       <header class="mast"><h1>가람일보</h1><div class="line"><span>${a.dateText}</span><span>지역 종합 · 가상 신문</span><span>${d.icon ?? ''} ${a.place}</span></div></header>
       <div class="kicker">${a.place} · ${d.severity && d.severity > 1 ? '커진 사건' : '오늘의 현안'}</div>
       <h2>${d.title}</h2>
-      <div class="sub">${d.required ? '<span class="req-chip">연말 필수 과제</span> ' : ''}${d.desc.replace(/^📍[^·]*·\s*/, '')}</div>
+      <div class="sub">${d.badge ? `<span class="req-chip">${d.badge}</span> ` : ''}${d.required ? '<span class="req-chip">연말 필수 과제</span> ' : ''}${d.desc.replace(/^📍.+? · /, '')}</div>
       <div class="cols">
         <figure>${SCENE_BIG}<figcaption>보도 그림 (판화풍 그림 자리)</figcaption></figure>
         <aside class="news-review${d.locked ? ' signed' : ''}"><div class="rv-head"><b>대응 검토</b><span>${d.locked ? '결재함' : '결재 전엔 잠기지 않음'}</span></div><div class="rv-tabs">${tabsHtml()}</div><div class="rv-body">${revHtml()}</div><div class="rv-foot"><span></span><button class="btn-sign" ${d.locked ? 'disabled' : ''}>${d.locked ? '결재함' : '이걸로 결재'}</button></div>${d.locked ? '<span class="stamp">결정</span>' : ''}</aside>
-        <div class="text"><p>${d.desc.replace(/^📍[^·]*·\s*/, '').replace(/^\[[^\]]*\]\s*/, '')}</p>${d.quote ? `<p>${d.quote}</p>` : ''}${a.mapSvg ? `<div class="minimap">${a.mapSvg}<div>■ ${a.place.split(" ").pop()} · ${d.title.slice(0, 20)}</div></div>` : ""}${quotes}</div>
+        <div class="text"><p>${d.desc.replace(/^📍.+? · /, '').replace(/^\[[^\]]*\]\s*/, '')}</p>${d.quote ? `<p>${d.quote}</p>` : ''}${a.mapSvg ? `<div class="minimap">${a.mapSvg}<div>■ ${a.place.split(" ").pop()} · ${d.title.slice(0, 20)}</div></div>` : ""}${quotes}</div>
       </div>
       <div class="briefs">${briefs}</div>
     </article>`); // 제호 · 날짜 · 제목 · 그림 · 본문 2단 · 대응 · 단신

@@ -50,6 +50,7 @@ export interface MapView {
   setHarm(unitIds: string[]): void; // 님비 피해 범위 표시 (V-12)
   setMarkers(markers: MapMarker[]): void; // 사업 위치 · 시위 현수막 등 지도 위 표시
   setDongs(fc: FeatureCollection<Geometry, { id: string }>): void; // 읍면동 경계 (5단계)
+  setDongScores(scores: Record<string, number> | null, top?: string[]): void; // 입지 분석 점수 (읍면동 먹 단색 칠 + 추천 ①②③ 굵은 테두리, null = 끄기, V-60)
   setTransit(lines: FeatureCollection, stations: FeatureCollection): void; // 철도 노선 · 역 (기본 노선도 + 내 판의 변경분)
   setBusStops(fc: FeatureCollection): void; // 버스정류장 점 (크게 확대했을 때만 보임)
   setTransitLayer(group: 'rail' | 'metro' | 'bus', on: boolean): void; // 교통 층 켜고 끄기 (기차 · 지하철 · 버스, 평가 round 2)
@@ -173,7 +174,7 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
     renderWorldCopies: false, // 세계지도를 옆으로 반복해서 그리지 않음
     attributionControl: { compact: true }, // 출처 표시를 ⓘ 버튼으로 접어 두기 (누르면 펼쳐짐, 출처 표시 의무는 유지)
   });
-  map.addControl(new maplibregl.NavigationControl(), 'top-left'); // 확대/축소 버튼 추가
+  map.addControl(new maplibregl.NavigationControl(), 'bottom-right'); // 확대/축소 버튼 (오른쪽 아래 — 왼쪽 위는 위치 경로 · 도구 줄 자리, 평가 round 3)
 
   // 확대 정도에 따라 이름표 숨기기/보이기 (CSS 클래스로 처리)
   const updateZoomClass = () => {
@@ -190,6 +191,7 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
   let prevHarm: string[] = []; // 이전 피해 범위 (해제용)
   let markerObjs: maplibregl.Marker[] = []; // 사업 · 현수막 표시들
   let dongMarkers: maplibregl.Marker[] = []; // 읍면동 이름표들
+  let prevScore: string[] = []; // 입지 분석 점수를 칠한 읍면동
   let prevPreview: string[] = []; // 이전 미리보기 (해제용)
   let regionMarkers: maplibregl.Marker[] = []; // 시도 이름표들
   let unitMarkers: maplibregl.Marker[] = []; // 시군구 이름표들
@@ -258,6 +260,8 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
       // ── 읍면동 (5단계: 크게 확대하면 보임) ──
       map.addSource('dongs', { type: 'geojson', data: EMPTY, promoteId: 'id' }); // 읍면동 데이터 (확대 시 채움)
       map.addLayer({ id: 'dongs-fill', type: 'fill', source: 'dongs', minzoom: 9.5, paint: { 'fill-color': '#000', 'fill-opacity': 0 } }); // 클릭 받기용 (투명)
+      map.addLayer({ id: 'dongs-score', type: 'fill', source: 'dongs', paint: { 'fill-color': ['interpolate', ['linear'], ['coalesce', ['feature-state', 's'], 0], 0, '#F1EEE7', 50, '#B9B2A5', 100, '#3B3832'], 'fill-opacity': ['case', ['boolean', ['feature-state', 'on'], false], 0.72, 0] } }); // 입지 분석 점수 (V-60, 중립 먹 단색 — 진할수록 적합)
+      map.addLayer({ id: 'dongs-top', type: 'line', source: 'dongs', paint: { 'line-color': '#2B2A27', 'line-width': ['case', ['boolean', ['feature-state', 'top'], false], 3, 0] } }); // 추천 ①②③ 테두리
       map.addLayer({ id: 'dongs-line', type: 'line', source: 'dongs', minzoom: 9.5, paint: { 'line-color': 'rgba(43,42,39,0.35)', 'line-width': 0.6, 'line-dasharray': [2, 1] } }); // 점선 경계
 
       // ── 님비 피해 범위 (V-12): 주홍 빗금 느낌의 테두리 ──
@@ -452,6 +456,13 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
 
     setDongs(fc) {
       (map.getSource('dongs') as GeoJSONSource).setData(fc); // 읍면동 데이터 넣기
+    },
+
+    setDongScores(scores, top = []) {
+      for (const id of prevScore) map.setFeatureState({ source: 'dongs', id }, { on: false, top: false }); // 이전 점수 끄기
+      prevScore = scores ? Object.keys(scores) : []; // 기억
+      if (scores) { map.moveLayer('dongs-score'); map.moveLayer('dongs-top'); } // 맨 위로 (내 지역 빗금 · 시군구 칠 위에 보이게)
+      for (const [id, s] of Object.entries(scores ?? {})) map.setFeatureState({ source: 'dongs', id }, { on: true, s, top: top.includes(id) }); // 점수 · 추천 테두리
     },
 
     setDongLabels(labels) {

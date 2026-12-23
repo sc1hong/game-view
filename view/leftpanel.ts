@@ -106,7 +106,7 @@ export function renderDecision(container: HTMLElement, decisions: Decision[], sp
     ? '<p class="decision-desc">이번 분기 결재할 안건이 없습니다. <b>다음 분기 ▶</b></p>'
     : `${tabs}${SCENE}
        <span class="kind-chip">${d.icon ?? '📋'} ${d.severity && d.severity > 1 ? '<span class="inju">커진 사건</span>' : ''}</span>
-       ${d.required ? '<span class="req-chip" title="이 안건을 결정해야 연말로 넘어갈 수 있다 · 무대응도 기록에 남는다">연말 필수 과제</span>' : ''}<b class="serif decision-title">${d.title}</b>
+       ${d.badge ? `<span class="req-chip">${d.badge}</span>` : ''}${d.required ? '<span class="req-chip" title="이 안건을 결정해야 연말로 넘어갈 수 있다 · 무대응도 기록에 남는다">연말 필수 과제</span>' : ''}<b class="serif decision-title">${d.title}</b>
        <p class="decision-desc">${d.desc}</p>
        <div class="tips">${d.tips.map((t, i) => `<div class="tip"><span class="tip-face ${i ? 'b' : ''}">${t.who.slice(0, 1)}</span><p><b>${t.who}</b>${t.text}${i === 0 ? '<br><button class="foresee" title="측근이 몇 수 앞까지 읽어 준다 (V-47)">앞을 내다보기 ›</button>' : ''}</p></div>`).join('')}</div>
        <div class="choices${d.locked ? ' done' : ''}">${opts}</div>
