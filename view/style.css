@@ -510,3 +510,28 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 .year-foot button { padding: 8px 16px; border-radius: 6px; border: 1px solid #2B2A27; background: #fff; cursor: pointer; }
 .year-foot .year-go { background: #2B2A27; color: #fff; font-weight: 700; }
 @media (max-width: 760px) { .year-body, .year-aides { grid-template-columns: 1fr; } } /* 좁은 화면 */
+
+/* 신문 4면 (G-58 · V-53) */
+.modal.paper-modal { width: min(760px, 96vw); max-height: 92vh; background: #FBF8F1; } /* 신문 종이 */
+.paper-modal .modal-head { gap: 10px; } .pp-date { color: var(--on-frame-2, #cfc9bd); font-size: 12px; margin-right: auto; } /* 제호 · 날짜 */
+.pp-tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 2px solid var(--meok); background: #F3EEE3; overflow-x: auto; } /* 면 탭 */
+.pp-tab { padding: 8px 12px; border: 0; background: transparent; cursor: pointer; font-size: 13px; color: var(--meok2); white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -2px; } /* 탭 하나 */
+.pp-tab.on { color: var(--meok); font-weight: 700; border-bottom-color: var(--meok); } /* 지금 면 */
+.pp-tab small { color: var(--meok3); } /* 기사 수 */
+.pp-need { display: inline-block; padding: 0 5px; border: 1.5px solid var(--inju); border-radius: 3px; color: var(--inju); font-size: 11px; font-weight: 800; transform: rotate(-4deg); } /* 결재 N (작은 도장) */
+.pp-body { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; padding-top: 6px; } /* 2단 지면 */
+.pp-item { position: relative; grid-column: span 1; padding: 10px 2px 12px; border-bottom: 1px solid var(--line); } /* 기사 */
+.pp-item.lead, .pp-item.pending { grid-column: 1 / -1; } /* 머리기사 · 결재 기사는 한 줄 전체 */
+.pp-item.lead h3 { font-size: 21px; } .pp-item h3 { margin: 4px 0; font-size: 16px; line-height: 1.35; } /* 제목 크기 */
+.pp-item p { margin: 2px 0 0; font-size: 13px; color: var(--meok2); line-height: 1.55; } /* 본문 */
+.pp-item.small h3 { font-size: 13px; font-weight: 500; } /* 단신 */
+.pp-item.go { cursor: pointer; } .pp-item.go:hover h3 { text-decoration: underline; } /* 누를 수 있는 기사 */
+.pp-item.pending { padding-right: 76px; } /* 도장 자리 */
+.pp-stamp { position: absolute; right: 8px; top: 12px; width: 56px; height: 56px; display: grid; place-items: center; border: 3px solid var(--inju); border-radius: 50%; color: var(--inju); font: 900 15px var(--font-title); transform: rotate(-12deg); opacity: .9; background: rgba(255,255,255,.5); } /* 인주 '결재' 도장 */
+.pp-stamp::after { content: ''; position: absolute; inset: 3px; border: 1px solid var(--inju); border-radius: 50%; opacity: .6; }
+.pp-badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; background: #ECE8DF; color: var(--meok2); } /* 배지 (참고) */
+.pp-badge.home { background: #F3E6C4; color: #6E5411; box-shadow: inset 0 0 0 1px #B08A2E; } /* 내 지역 = 금 */
+.pp-badge.hot { background: var(--inju-soft); color: var(--inju); } /* 크게 맞음 · 관련 · 번져 옴 = 인주 옅게 */
+.pp-done { display: block; margin-top: 4px; color: var(--meok3); } /* 이미 결정함 */
+.pp-empty { grid-column: 1 / -1; padding: 24px 0; text-align: center; } /* 빈 면 */
+@media (max-width: 640px) { .pp-body { grid-template-columns: 1fr; } } /* 좁은 화면 = 1단 */

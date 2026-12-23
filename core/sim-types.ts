@@ -58,6 +58,7 @@ export interface NewsItem {
   headline: string; // 기사 제목
   small: boolean; // true면 하단 작은 기사 (전조 힌트)
   unit?: string; // 관련 시군구 코드
+  section?: 1 | 2 | 3 | 4; // 신문 지면 (G-58: 1 우리 동네 · 2 전국 · 3 다른 지역 · 4 국제, 옛 세이브에는 없음)
 }
 
 // 시뮬레이션 전체 상태

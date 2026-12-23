@@ -243,7 +243,7 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
 
   // 5) 신문 · 정리
   makeNews(sim, ctx, msgs, random); // 이번 턴 신문
-  sim.news = [...sim.pendingNews.map((h) => ({ headline: h, small: false })), ...sim.news]; // 아침 신문 맨 위 = 지난 턴 결정 결과 (G-41)
+  sim.news = [...sim.pendingNews.map((h) => ({ headline: h, small: false, section: 1 as const })), ...sim.news]; // 아침 신문 맨 위 = 지난 턴 결정 결과 (G-41)
   sim.pendingNews = []; // 비우기
   sim.queuedPolicy = null; // 의제 비우기
   sim.queuedProfile = null; // 의제 효과 표 비우기

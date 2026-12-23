@@ -10,6 +10,7 @@
 // 필요한 타입 · 도구 가져오기
 import type { Decision, Seed, Sim, SimContext } from './sim-types';
 import { record } from './chronicle';
+import { sectionOf } from './paper'; // 신문 지면 판정 (G-58)
 import { shiftTruth } from './opinion';
 
 // 숫자를 0 ~ 100 사이로 자르는 도구
@@ -195,7 +196,7 @@ export function triggerSeeds(sim: Sim, ctx: SimContext): string[] {
 
 // ── 신문: 큰 기사 + 전조(작은 기사) ──
 export function makeNews(sim: Sim, ctx: SimContext, messages: string[], random: () => number): void {
-  const big = messages.map((m) => ({ headline: m.replace(/^[^가-힣「]+/, ''), small: false })); // 이번 턴 사건 = 큰 기사 (앞 기호 떼기)
+  const big = messages.map((m) => ({ headline: m.replace(/^[^가-힣「]+/, ''), small: false, section: sectionOf(m, sim, ctx) })); // 이번 턴 사건 = 큰 기사 (지면은 앞 기호를 떼기 전에 판정, G-58)
   const hints = Object.entries(sim.opinion)
     .filter(([, o]) => o.fuel > 32) // 불만이 꽤 쌓인 곳
     .sort(() => random() - 0.5) // 섞기

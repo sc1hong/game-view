@@ -34,7 +34,9 @@ import { chooseSetup } from './start';
 import { renderProgressPanel, focusSection } from './progresspanel';
 import { renderSelection, type SelectionInfo } from './selection';
 import { renderHand } from './cardhand';
-import { openChronicle, openNews, openArticle } from './modals';
+import { openChronicle, openArticle } from './modals';
+import { openPaper } from './paper'; // 신문 4면 (G-58 · V-53)
+import { buildPaper } from '../core/paper'; // 지면 나누기 규칙
 import { readingOf } from '../core/forecast';
 import { gateOf, dateLabel } from '../core/calendar'; // 턴 관문 · 날짜 (G-57)
 import { openYearReport } from './yearend'; // 연말 결산 화면 (V-54) // 측근 → 나무 읽기 방식 (경험 = 깊이 · 능력 = 정확도 · 충성 = 정직함)
@@ -119,6 +121,7 @@ async function start() {
     renderMenu($('menu'), MENU_ITEMS, ['map', ...(drawerOpen ? ['progress'] : []), ...(regionOpen ? ['region'] : [])], onMenu, {
       progress: p.goals.length + p.projects.length + p.agendas.length, // 진행 배지
       complaints: p.complaints.length, // 민원 배지 (주홍)
+      news: sim.decisions.filter((d) => !d.locked).length, // 신문 배지 = 결정 필요 기사 수 (G-58)
     });
   }
   // 민원 알림: 오른쪽 아래 구석에 약 5초, 누르면 서랍의 민원 칸으로 (서랍이 열려 있으면 안 띄움)
@@ -383,7 +386,7 @@ async function start() {
     else if (id === 'region') setRegion(!regionOpen); // 지역 현황 서랍 (왼쪽 자리 대신하기)
     else if (id === 'complaints') openComplaints(); // 민원 → 서랍의 민원 칸
     else if (id === 'chronicle') openChronicle(sim.chronicle, null, locate); // 연대기
-    else if (id === 'news') openNews(sim.nation.turn - 1 || 1, sim.news, locate); // 신문 (지난 턴 소식)
+    else if (id === 'news') openPaper(buildPaper(sim, ctx), dateLabel(sim.nation.turn), (did) => { const d = sim.decisions.find((x) => x.id === did); if (d) showArticle(d); }, locate); // 신문 4면 (결재 기사 → 기사 크게 보기)
     else if (id === 'save') openSavePanel(save, (d) => { applySave(sim, d); afterLoad(`불러왔다: ${d.label}`); }, () => { applySave(sim, { ...save(), sim: createSim(ctx, sim.setup, sim.seed) }); afterLoad(`시드 ${sim.seed}로 처음부터 다시 시작했다.`); }, (m) => toast(m)); // 저장 · 불러오기
     else if (id === 'papers') toast(`결재 대기 안건 ${sim.decisions.length}건 (왼쪽 결재 안건)`); // 서류
     else if (id !== 'map') toast(`${MENU_ITEMS.find((m) => m.id === id)?.label}: 준비 중`); // 준비 중

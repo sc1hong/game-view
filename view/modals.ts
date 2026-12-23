@@ -98,14 +98,4 @@ const SCENE_BIG = `<svg viewBox="0 0 330 200"><rect width="330" height="200" fil
   <rect x="18" y="60" width="40" height="140" fill="#2B2A27"/><rect x="66" y="36" width="46" height="164" fill="#2B2A27"/><rect x="120" y="80" width="34" height="120" fill="#2B2A27"/>
   <path d="M166 200v-56l24-20 24 20v56zM222 200v-46l20-16 20 16v46z" fill="#6B665D"/><path d="M270 200v-80h6v80zm8-76h46v24h-46z" fill="#2B2A27"/></svg>`;
 
-// ② 신문 열기
-export function openNews(turn: number, news: NewsItem[], onLocate: (unit: string) => void): void {
-  const big = news.filter((n) => !n.small); // 큰 기사
-  const small = news.filter((n) => n.small); // 작은 기사 (전조)
-  const body = openModal(`📰 ${shortLabel(turn)} 신문`, `
-    <div class="paper">
-      ${big.length ? big.map((n, i) => `<h3 class="${i === 0 ? 'lead' : ''} serif">${n.headline}</h3>`).join('') : '<h3 class="serif">조용한 분기</h3>'}
-      <div class="paper-small"><b>단신</b>${small.length ? small.map((n) => `<p class="${n.unit ? 'locatable' : ''}" ${n.unit ? `data-unit="${n.unit}"` : ''}>· ${n.headline}</p>`).join('') : '<p>· 특이사항 없음</p>'}</div>
-    </div>`); // 큰 기사 + 하단 단신
-  body.querySelectorAll<HTMLElement>('[data-unit]').forEach((p) => p.addEventListener('click', () => { document.querySelector('.modal-back')?.remove(); onLocate(p.dataset.unit!); })); // 단신 누르면 지도 이동
-}
+// ② 신문은 view/paper.ts (신문 4면, G-58)
