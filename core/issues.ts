@@ -11,6 +11,7 @@
 import type { Decision, DecisionOption, Sim, SimContext } from './sim-types';
 import type { Effect, EventTemplate } from './catalog';
 import { CATALOG } from './catalog';
+import { shockWeight, sensitivity, SHOCK_NAME, FOREIGN_NAME } from './shocks';
 import { findStance, rivalOf } from './stances';
 import { record } from './chronicle';
 import { shiftTruth } from './opinion';
@@ -63,10 +64,23 @@ function applyEffect(sim: Sim, unit: string, fx: Effect, random: () => number, c
   return real; // 실제 효과 반환
 }
 
+// 지금 내 자리 (1 구의원 · 2 국회의원 · 3 대통령) — 자리 오르기가 생기기 전까지 1
+const PLAYER_STAGE = 1;
+// 전국 충격 사이 최소 간격 (턴) — 문서: 1년에 1~2번 이하
+const SHOCK_GAP = 4;
+
+// 내 지역 + 맞닿은 지역
+const nearUnits = (sim: Sim, ctx: SimContext) => { const home = sim.progress.player.homeUnits; return [...new Set([...home, ...home.flatMap((u) => ctx.unitNeighbors(u))])]; };
+// 지역 외신 민감도 (내 지역 · 이웃 중 가장 큰 값, 0 ~ 3)
+const nearSensitivity = (t: EventTemplate, sim: Sim, ctx: SimContext) => (t.foreign ? Math.max(...nearUnits(sim, ctx).map((u) => sensitivity(t.foreign!, ctx.tagsOf(u)))) : 0);
+
 // 사건이 일어날 시군구 고르기: 내 지역 + 이웃 중에서, 사건 틀 태그와 맞는 곳 우선
+//   지역 외신은 민감도가 가장 큰 곳, 전국 충격은 내 지역 (모든 지역이 맞지만 내 책상에 오는 건 내 지역 일)
 function pickPlace(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => number): string {
   const home = sim.progress.player.homeUnits; // 내 지역
-  const near = [...new Set([...home, ...home.flatMap((u) => ctx.unitNeighbors(u))])]; // 내 지역 + 맞닿은 지역
+  const near = nearUnits(sim, ctx); // 내 지역 + 맞닿은 지역
+  if (t.shock) return home[0]; // 전국 충격
+  if (t.foreign) { const best = Math.max(...near.map((u) => sensitivity(t.foreign!, ctx.tagsOf(u)))); const top = near.filter((u) => sensitivity(t.foreign!, ctx.tagsOf(u)) === best); return top[Math.floor(random() * top.length)]; } // 지역 외신: 가장 민감한 곳
   const fit = near.filter((u) => t.tags.some((tag) => ctx.tagsOf(u).includes(tag))); // 태그가 맞는 곳
   const pool = fit.length ? fit : home; // 맞는 곳이 없으면 내 지역
   return pool[Math.floor(random() * pool.length)]; // 무작위로 하나
@@ -77,6 +91,11 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
   const unit = pickPlace(t, sim, ctx, random); // 장소
   const place = ctx.unitName(unit).split(' ').pop()!; // 짧은 지역 이름 (예: 종로구)
   const title = t.title.replace('{place}', place); // 제목 완성
+  const w = t.shock ? shockWeight(t.shock, ctx.tagsOf(unit)) : 0; // 전국 충격 가중치 (−2 ~ +1)
+  const sens = t.foreign ? sensitivity(t.foreign, ctx.tagsOf(unit)) : 0; // 지역 외신 민감도 (0 ~ 3)
+  const scale = t.shock ? (w <= -2 ? 1.5 : w < 0 ? 1 : 0.5) : t.foreign ? sens / 2 : 1; // 무대응 대가 크기 (크게 맞는 곳일수록 큼)
+  const none: Effect = { ...t.none, ...(t.none.fuel ? { fuel: Math.round(t.none.fuel * scale) } : {}), ...(t.none.support ? { support: Math.round(t.none.support * scale) } : {}) }; // 무대응 효과 (크기 반영)
+  const badge = t.shock ? `[전국 충격 · ${SHOCK_NAME[t.shock]} · 우리 지역 ${w <= -2 ? '크게 맞음' : w < 0 ? '보통' : w > 0 ? '오히려 기회' : '영향 적음'}] ` : t.foreign ? `[지역 외신 · ${FOREIGN_NAME[t.foreign]} · 민감도 ${'●'.repeat(sens)}${'○'.repeat(3 - sens)}] ` : ''; // 외신 2층 표시
   const entry = record(sim.chronicle, { turn: sim.nation.turn, kind: 'event', unit, causes: [...sim.opinion[unit].causes.slice(0, 2)], text: `${t.kind} ${title}` }); // 연대기 (지역의 불만 원인과 연결)
   const stance = findStance(sim.stance); // 내 기조
   const rival = rivalOf(sim.stance); // 짝 기조
@@ -90,12 +109,12 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
   const options: DecisionOption[] = [
     ...t.responses.map((r) => { const st = fitTag(r.fits, r.clashes); return { id: r.id, label: r.label, means: r.means, hint: r.means, fx: tuned(r.fx, st), stance: st }; }), // 사건 틀의 대응들 (기조 보정 반영)
     ...(stance ? [{ id: 'stance', label: stance.respond, means: '조례 발의', hint: `${stance.name} 기조 대응`, fx: tuned({ support: 2, org: 1, funds: -100 }, 'fit'), stance: 'fit' as const }] : []), // 내 기조 대응 (G-42 ①)
-    { id: 'none', label: '무대응', means: '—', hint: '아무것도 하지 않는다', fx: t.none }, // 무대응 (결과 있음)
+    { id: 'none', label: '무대응', means: '—', hint: '아무것도 하지 않는다', fx: none }, // 무대응 (결과 있음, 충격 · 민감도만큼 크기 조정)
   ];
   const a1 = sim.progress.aides[0]; // 측근 1
   const a2 = sim.progress.aides[1]; // 측근 2
   return {
-    id: entry.id, kind: 'issue', icon: t.kind, title, desc: t.desc, unit, origin: entry.id, options, severity: 1, catalogId: t.id, // 안건
+    id: entry.id, kind: 'issue', icon: t.kind, title, desc: badge + t.desc, unit, origin: entry.id, options, severity: 1, catalogId: t.id, // 안건
     tips: [
       ...(a1 ? [{ who: `${a1.name} · ${a1.role}`, text: `「${t.responses[1]?.label ?? t.responses[0].label}」 쪽이 뒤탈이 적습니다.` }] : []), // 엇갈리는 조언 1
       ...(a2 ? [{ who: `${a2.name} · ${a2.role}`, text: `「${t.responses[0].label}」로 확실히 하시죠. 우리 표가 거기 있어요.` }] : []), // 엇갈리는 조언 2
@@ -104,13 +123,48 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
   };
 }
 
-// 이번 턴 사건 띄우기 (count개, 이미 떠 있는 사건 틀은 피함). 반환: 알림 문장
+// 사건 틀이 이번 턴에 나올 수 있는 무게 (0 = 못 나옴)
+//   자리 · 앞 사건 조건 · 태그 조건 → 지역 외신은 민감도(0~3), 전국 충격은 드물게, 태그가 맞으면 2배
+function weightOf(t: EventTemplate, sim: Sim, ctx: SimContext): number {
+  if ((t.stage ?? 1) !== PLAYER_STAGE) return 0; // 지금 자리의 사건만
+  if (t.after && !(sim.catalogDone ?? []).includes(t.after)) return 0; // 앞 사건을 먼저 겪어야 함
+  const tagFit = t.tags.length > 0 && nearUnits(sim, ctx).some((u) => t.tags.some((tag) => ctx.tagsOf(u).includes(tag))); // 근처에 맞는 태그가 있나
+  if (t.only && !tagFit) return 0; // 그 지역 유형에서만 나는 사건
+  if (t.foreign) return nearSensitivity(t, sim, ctx) * 0.7; // 지역 외신: 민감도만큼 (0이면 남의 나라 일)
+  if (t.shock) return sim.nation.turn - (sim.lastShock ?? -99) >= SHOCK_GAP ? 0.6 : 0; // 전국 충격: 간격을 두고 드물게
+  if (t.after) return 3; // 이어지는 사건은 곧 나오게
+  return tagFit ? 2 : 1; // 태그가 맞으면 더 자주
+}
+
+// 전국 충격: 모든 시군구가 동시에 맞음 — 가중치(−2 ~ +1)만큼 숨은 불만(연료)이 쌓이거나 줄어듦 (region-dilemmas.md 8장)
+function applyShock(sim: Sim, ctx: SimContext, d: Decision, kind: NonNullable<EventTemplate['shock']>): string {
+  sim.lastShock = sim.nation.turn; // 간격 기록
+  let hit = 0; // 크게 맞은 지역 수
+  for (const u of ctx.unitIds) {
+    const w = shockWeight(kind, ctx.tagsOf(u)); // 이 지역 가중치
+    if (w <= -2) hit++; // 크게 맞음
+    sim.opinion[u].fuel = clamp(sim.opinion[u].fuel - w * 3); // −2 → 연료 +6 · −1 → +3 · +1 → −3
+    if (w < 0 && !sim.opinion[u].causes.includes(d.origin)) sim.opinion[u].causes.unshift(d.origin); // 불만 원인에 충격 기록 (되짚기)
+  }
+  return `🌐 전국 충격 「${SHOCK_NAME[kind]}」 — 전국 ${ctx.unitIds.length}곳 중 ${hit}곳이 크게 맞았다`; // 알림
+}
+
+// 이번 턴 사건 띄우기 (count개, 이미 떠 있는 사건 틀은 피함, 무게대로 뽑기). 반환: 알림 문장
 export function spawnIssues(sim: Sim, ctx: SimContext, random: () => number, count: number): string[] {
   const active = new Set(sim.decisions.map((d) => d.catalogId).filter(Boolean)); // 이미 떠 있는 사건 틀
-  const pool = CATALOG.filter((t) => !active.has(t.id)).sort(() => random() - 0.5); // 남은 사건 틀 섞기
-  const made = pool.slice(0, count).map((t) => buildIssue(t, sim, ctx, random)); // count개 만들기
-  sim.decisions.push(...made); // 결재 안건에 추가
-  return made.map((d) => `${d.icon} ${d.title}`); // 알림
+  let pool = CATALOG.filter((t) => !active.has(t.id)).map((t) => ({ t, w: weightOf(t, sim, ctx) })).filter((x) => x.w > 0); // 나올 수 있는 사건 틀
+  const out: string[] = []; // 알림
+  for (let i = 0; i < count && pool.length; i++) {
+    const total = pool.reduce((s, x) => s + x.w, 0); // 무게 합
+    let r = random() * total; // 뽑기
+    const pick = pool.find((x) => (r -= x.w) < 0) ?? pool[pool.length - 1]; // 무게대로 하나
+    pool = pool.filter((x) => x !== pick && !(pick.t.shock && x.t.shock)); // 뽑은 것 빼기 (전국 충격은 한 턴에 하나)
+    const d = buildIssue(pick.t, sim, ctx, random); // 안건 만들기
+    sim.decisions.push(d); // 결재 안건에 추가
+    if (pick.t.shock) out.push(applyShock(sim, ctx, d, pick.t.shock)); // 전국 충격은 모든 지역에
+    out.push(`${d.icon} ${d.title}`); // 알림
+  }
+  return out; // 알림
 }
 
 // 대응 고르기 (잠김). 반환: 바로 띄울 짧은 알림 (자세한 결과는 다음 턴 아침 신문)
@@ -118,6 +172,7 @@ export function resolveIssue(sim: Sim, ctx: SimContext, d: Decision, optionId: s
   const opt = d.options.find((o) => o.id === optionId); // 고른 대응
   if (!opt || d.locked) return []; // 없거나 이미 잠겼으면 무시
   d.locked = optionId; // 잠금 (되돌리기 없음)
+  if (d.catalogId && optionId !== 'none') (sim.catalogDone ??= []).push(d.catalogId); // 겪은 사건 틀 (이어지는 사건 조건)
   const unit = d.unit!; // 사건 지역
   const turn = sim.nation.turn; // 지금 턴
   const entry = record(sim.chronicle, { turn, kind: 'decision', unit, causes: [d.origin], text: `${d.title} → 「${opt.label}」` }); // 결정 기록

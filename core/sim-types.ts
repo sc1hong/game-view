@@ -86,6 +86,8 @@ export interface Sim {
   seed: number; // 이 판의 시드 (G-54: 같은 시드 + 같은 선택 = 같은 판)
   rngState: number; // 시드 난수의 지금 상태 (저장하면 이어서 같은 난수가 나옴)
   setup: SimSetup; // 시작 화면에서 고른 것 (세이브 슬롯 표시 · 다시 하기용)
+  catalogDone?: string[]; // 대응을 고른 사건 틀 ID (이어지는 사건 E-43 · E-46 · E-50 조건, 옛 세이브에는 없음)
+  lastShock?: number; // 마지막 전국 충격이 난 턴 (자주 나지 않게)
 }
 
 // 내 지역 기록: 턴마다 한 칸씩 (배열 끝 = 가장 최근)

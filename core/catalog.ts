@@ -1,13 +1,19 @@
 // ─────────────────────────────────────────────
 // core/catalog.ts
 // 사건 틀 (G-41): docs/research/event-catalog.md 1장 구의원 단계 E-01 ~ E-12 (가상 사건)
+//   E-13 ~ E-56 (국회의원 · 대통령 · 외신 · 예산 · 북한 · 지방소멸)은 core/catalog-more.ts
 //   사건 하나 = 기사(제목 · 설명) + 대응 2~3개(구의원 수단) + 무대응. 기조 대응 1개는 issues.ts가 덧붙임
 //   대응의 fx = "예상값"(화면에 숫자로 보여 줌, V-41). 실제 결과는 숨은 변수 때문에 조금 달라질 수 있음
 // ※ 숫자는 임시. 가중치는 게임 진행 가지에서 설계 예정
 // ─────────────────────────────────────────────
 
 // 구의원의 대응 수단 (G-41 ④)
-export type Means = '구의회 발언' | '조례 발의' | '현장 방문' | '구청에 요구' | '—';
+export type Means = '구의회 발언' | '조례 발의' | '현장 방문' | '구청에 요구' | '—'
+  | '국회 발언' | '법안 발의' | '표결' | '협상' | '대통령 지시' | '예산 편성'; // 국회의원 · 대통령 단계 수단 (자리가 생기면 사용)
+
+// 필요한 타입 가져오기
+import type { ShockKind, ForeignKind } from './shocks';
+import { MORE_EVENTS } from './catalog-more';
 
 // 대응 효과 (예상값)
 export interface Effect {
@@ -38,10 +44,15 @@ export interface EventTemplate {
   tags: string[]; // 잘 어울리는 지역 유형 (없으면 어디든)
   responses: Response[]; // 대응 2~3개
   none: Effect; // 무대응 효과
+  stage?: 1 | 2 | 3; // 자리: 1 구의원(기본) · 2 국회의원 · 3 대통령 — 지금은 1만 등장
+  shock?: ShockKind; // 전국 충격 (외신 ① 층): 모든 지역이 동시에 맞음, 크기는 충격 가중치
+  foreign?: ForeignKind; // 지역 외신 (외신 ② 층): 내 지역 해외 민감도가 1 이상일 때만 등장
+  after?: string; // 이 사건 틀을 먼저 겪어야 나옴 (예: E-43 공모 결과는 E-42 뒤)
+  only?: boolean; // 태그가 맞는 곳(내 지역 · 이웃)에서만 등장
 }
 
 // 구의원 단계 사건 12개
-export const CATALOG: EventTemplate[] = [
+const BASE: EventTemplate[] = [
   { id: 'E-01', kind: '📨', tags: ['수도권 과밀', '원도심'], title: '구청, {place}에 소각장 증설 검토 — "또 우리냐"', desc: '이미 시설이 있는 동이 다시 후보로 지목됐다. 주민들이 구의원 사무실로 몰려왔다.',
     responses: [
       { id: 'a', means: '현장 방문', label: '주민 편에 서서 반대', fx: { support: 5, fuel: -5 }, fits: ['green', 'welfare'], clashes: ['growth'], later: { text: '소각장 후보지가 옆 동으로 옮겨 가 그 동 주민들이 반발한다.', support: -3, after: 3 } },
@@ -115,3 +126,6 @@ export const CATALOG: EventTemplate[] = [
       { id: 'c', means: '구의회 발언', label: '동료 감싸기', fx: { org: 4, press: -3 }, later: { text: '감싸 줬던 연수에 내 이름도 거론됐다.', support: -4, after: 4 } },
     ], none: { press: -1 } },
 ];
+
+// 전체 사건 틀 (E-01 ~ E-56)
+export const CATALOG: EventTemplate[] = [...BASE, ...MORE_EVENTS];
