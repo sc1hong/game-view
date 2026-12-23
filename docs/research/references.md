@@ -11,6 +11,7 @@
 > 정책 기조 5쌍 10개: [policy-stances.md](policy-stances.md)
 > 지역 딜레마 득실표(144칸): [region-dilemmas.md](region-dilemmas.md)
 > 지방소멸 규칙: [local-extinction.md](local-extinction.md)
+> 사건별 기사 문장 데이터(116개): [event-news.md](event-news.md)
 
 ---
 
