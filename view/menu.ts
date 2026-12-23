@@ -33,6 +33,7 @@ export const MAP_MODES: MenuItem[] = [
   { id: 'poll', icon: '📊', label: '여론 지지율' }, // 보이는 여론
   { id: 'true', icon: '🔍', label: '진짜 민심' }, // 숨은 민심 (조사한 곳만)
   { id: 'industry', icon: '🏭', label: '산업 · 무역' }, // 산업
+  { id: 'transit', icon: '🚌', label: '교통' }, // 교통: 버스정류장 밀도 (노선 · 역은 늘 보임)
   { id: 'migration', icon: '🚶', label: '인구 이동' }, // 인구 이동
   { id: 'landcover', icon: '🌲', label: '토지 피복' }, // 토지
   { id: 'events', icon: '⚡', label: '사건 영향' }, // 사건
@@ -55,13 +56,13 @@ export function renderMenu(container: HTMLElement, items: MenuItem[], active: st
 
 // 지도 모드 범례 (C안: 모드 버튼 아래, 여론 · 사건 영향 = 중립 먹 단색 5단계 + 칸마다 범위 숫자, 내 선거구 = 금 테두리)
 const LEGENDS: Record<string, string> = {
-  poll: '여론 지지', true: '진짜 민심 (조사한 곳만)', events: '최근 사건 영향', industry: '산업 · 항만 도시', // 모드별 범례 이름
+  poll: '여론 지지', true: '진짜 민심 (조사한 곳만)', events: '최근 사건 영향', industry: '산업 · 항만 도시', transit: '버스정류장 밀도 (곳/km²) · 옅음 = 정보 없음', // 모드별 범례 이름
 };
 
 // 지도 모드 버튼 줄 그리기 (지도 위 오른쪽 구석 세로 배치, 좁은 화면에서는 아이콘만 · style.css)
 export function renderMapModes(container: HTMLElement, active: string, onClick: (id: string) => void): void {
   const legend = LEGENDS[active]
-    ? `<div class="legend"><span>${LEGENDS[active]}</span>${active === 'industry' ? `<span class="ramp">${['#F7F5F0', '#2F4A6D'].map((c, i) => `<i style="background:${c}" title="${i ? '있음' : '없음'}"></i>`).join('')}</span>` : `<span class="ramp five">${INK5.map((c, i) => `<i style="background:${c}">${i ? `<b>${(active === 'events' ? STEPS.heat : STEPS.opinion)[i - 1]}</b>` : ''}</i>`).join('')}</span>`}<span class="mine-key"><i></i>내 지역</span></div>`
+    ? `<div class="legend"><span>${LEGENDS[active]}</span>${active === 'industry' ? `<span class="ramp">${['#F7F5F0', '#2F4A6D'].map((c, i) => `<i style="background:${c}" title="${i ? '있음' : '없음'}"></i>`).join('')}</span>` : `<span class="ramp five">${INK5.map((c, i) => `<i style="background:${c}">${i ? `<b>${(active === 'events' ? STEPS.heat : active === 'transit' ? STEPS.transit : STEPS.opinion)[i - 1]}</b>` : ''}</i>`).join('')}</span>`}<span class="mine-key"><i></i>내 지역</span></div>`
     : ''; // 기본 모드에서는 범례 없음
   container.innerHTML = `<div class="modes">${MAP_MODES
     .map((m) => `<button class="mode-btn${m.id === active ? ' active' : ''}" data-id="${m.id}" title="${m.label}"><span class="mi">${m.icon}</span><span class="ml">${m.label}</span></button>`) // 아이콘 + 이름 버튼

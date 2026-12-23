@@ -43,7 +43,10 @@ import { gateOf, dateLabel, yearOf, START_YEAR } from '../core/calendar'; // 턴
 import { openYearReport } from './yearend'; // 연말 결산 화면 (V-54)
 import { pickBriefing } from '../core/briefing'; // 아침 브리핑 고르기 (G-56 ①)
 import { runBriefing } from './briefing'; // 아침 브리핑 화면 (V-48)
-import { traceOf } from '../core/traces'; // 지도 흔적 (G-56 ③) // 측근 → 나무 읽기 방식 (경험 = 깊이 · 능력 = 정확도 · 충성 = 정직함)
+import { traceOf } from '../core/traces'; // 지도 흔적 (G-56 ③)
+import { stationsIn, busDensity, busStopsIn, linesIn, nearestLines, transitLinesGeo, transitStationsGeo, exportTransit, loadBusStops, TRANSIT_ATTRIBUTION } from '../engine/transit'; // 교통 (실제 노선 · 역 · 버스정류장)
+import { metroCount, gainWord } from '../core/transit'; // 지하철역 효과 규칙
+import { openLinePick } from './linepick'; // 지하철 노선 고르기 창 // 측근 → 나무 읽기 방식 (경험 = 깊이 · 능력 = 정확도 · 충성 = 정직함)
 import { renderRegion } from './regionpanel';
 import { openForecastTree } from './tree';
 import { minimapSvg } from './minimap';
@@ -64,7 +67,7 @@ async function start() {
   const world = createWorld(); // 한국 시도 · 시군구 데이터 준비 (engine)
   const context = createContext(); // 주변국 · 북한 배경 데이터 준비 (engine)
   const mapEl = $('map'); // 지도 상자
-  const mapView = createMapView(mapEl, { center: world.center, zoom: 5.5 }); // 지도 화면 준비 (view)
+  const mapView = createMapView(mapEl, { center: world.center, zoom: 5.5, transitAttribution: TRANSIT_ATTRIBUTION }); // 지도 화면 준비 (view, 교통 데이터 출처 포함)
 
   // engine → core 연결: core는 지도를 모르므로 이 함수들로만 공간 정보를 물어본다
   const ctx: SimContext = {
@@ -76,6 +79,8 @@ async function start() {
     unitName: (u) => world.unit(u)?.fullName ?? u, // 이름
     unitNeighbors: (u) => world.unitNeighbors(u), // 맞닿은 시군구
     tagsOf: (u) => world.unit(u)?.tags ?? [], // 지역 유형 태그
+    stationsIn, // 시군구 안 실제 역 수
+    busDensity, // 버스정류장 밀도
     neighborsOf: (owned) => world.neighborsOf(owned), // 독립한 이웃 시도
   };
 
@@ -92,6 +97,7 @@ async function start() {
   let selectedDong: string | null = null; // 선택한 읍면동 (크게 확대했을 때)
   let picking: string | null = null; // 위치를 고르는 중인 시설 ID
   let pickAt: [number, number] | null = null; // 시설 고르는 중 지도에서 누른 자리 (경도, 위도)
+  let busLoaded = false; // 버스정류장 점을 불러왔나
   let traces: { unit: string; icon: string; label: string; kind: string; until: number }[] = []; // 방금 고른 대응의 지도 흔적 (몇 초 뒤 사라짐)
   let mapReady = false; // 지도 준비 완료 여부
   let zoom = 5.5; // 지금 확대 단계
@@ -154,6 +160,7 @@ async function start() {
     if (mapMode === 'true') return { values: all((u) => (sim.opinion[u].surveyed ? sim.opinion[u].truth : null)), ramp: 'opinion' }; // 진짜 민심 (조사한 곳만)
     if (mapMode === 'events') return { values: all((u) => sim.opinion[u].impact), ramp: 'heat' }; // 사건 영향
     if (mapMode === 'industry') return { values: all((u) => (world.unit(u)!.tags.some((t) => INDUSTRY_TAGS.includes(t)) ? 1 : 0)), ramp: 'category' }; // 산업도시
+    if (mapMode === 'transit') return { values: all((u) => busDensity(u)), ramp: 'transit' }; // 교통: 버스정류장 밀도 (곳/km², 데이터 없는 곳은 옅게)
     return { values: null, ramp: 'opinion' }; // 기본
   }
 
@@ -237,7 +244,25 @@ async function start() {
       poll: o.poll, truth: o.surveyed ? o.truth : null, // 보이는 여론 · 진짜 민심
       dongCount: world.hierarchy.dongsOf(u.id).length, // 읍면동 개수
       picking: picking ? findFacility(picking)!.name : null, // 고르는 중인 시설
+      transit: { metro: metroCount(sim, ctx, u.id), rail: stationsIn(u.id).rail, lines: linesIn(u.id, sim.transit), bus: busStopsIn(u.id), density: busDensity(u.id) }, // 교통 (역 · 노선 · 버스정류장)
     };
+  }
+
+  // 노선도 그리기: 기본 노선도 + 내 판의 변경분 (바뀐 경우만 다시 그림)
+  let transitSig = ''; // 지난번에 그린 상태
+  function drawTransit() {
+    const t = sim.transit; // 변경분
+    const sig = t ? `${t.stations.map((s) => s.id + s.status).join()}|${t.links.map((l) => l.to + l.status).join()}` : '-'; // 상태 요약
+    if (sig === transitSig) return; // 그대로
+    transitSig = sig; // 기억
+    mapView.setTransit(transitLinesGeo(t), transitStationsGeo(t)); // 그리기
+  }
+  // 노선도 내보내기 (GeoJSON: QGIS 등에서 열고 SHP로 저장 가능)
+  function downloadTransit() {
+    const blob = new Blob([JSON.stringify(exportTransit(sim.transit))], { type: 'application/geo+json' }); // 파일 내용
+    const a = document.createElement('a'); // 내려받기 링크
+    a.href = URL.createObjectURL(blob); a.download = `노선도-시드${sim.seed}-${sim.nation.turn}턴.geojson`; a.click(); // 내려받기
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000); // 정리
   }
 
   // 화면 전체를 현재 상태에 맞게 다시 그리는 함수
@@ -254,6 +279,7 @@ async function start() {
       mapView.setHarm(harmPreview()); // 님비 피해 범위
       mapView.setMarkers(markers()); // 사업 · 현수막
       mapView.setPicking(!!picking); // 위치 고르기 커서
+      drawTransit(); // 노선도 (바뀐 경우만)
       // 읍면동 이름표: 크게 확대했을 때, 선택한 시군구(없으면 내 영역) 안만
       const dongUnits = selectedUnit ? [selectedUnit] : player.homeUnits; // 이름표를 붙일 시군구
       mapView.setDongLabels(dongLayer && zoom >= 9.5 ? dongUnits.flatMap((u) => world.hierarchy.dongsOf(u)).map((id) => ({ id, text: world.hierarchy.dongName(id), lngLat: dongLayer!.labelOf(id)! })).filter((l) => l.lngLat) : []); // 읍면동 이름표
@@ -349,6 +375,18 @@ async function start() {
   // 선택 상자의 "여기에 설치"
   function place_(unit: string) {
     if (!picking) return; // 고르는 중이 아니면 무시
+    const at = pickAt && unit === selectedUnit ? pickAt : unitPos.get(unit)!; // 놓을 자리 (누른 곳, 없으면 시군구 가운데)
+    if (picking === 'subway' && !sim.yearPlan?.placed) { // 지하철역: 어느 노선에 이을지 먼저 (노선도가 바뀜)
+      const opts = nearestLines(at, sim.transit).map((x) => ({ lineId: x.line.id, lineName: x.line.name, color: x.line.color, fromId: x.station.id, fromName: x.station.name, km: x.km })); // 가까운 노선
+      const base = selectedDong && unit === selectedUnit ? world.hierarchy.dongName(selectedDong) : world.unit(unit)!.name; // 역 이름 기본값 (읍면동 이름)
+      openLinePick(opts, base.replace(/(동|읍|면|구|시|군)$/, '') || base, gainWord(metroCount(sim, ctx, unit)), (lineId, fromId, name) => {
+        const d = siteFacility(sim, ctx, 'subway', unit, at, { line: lineId, from: fromId, name, at }); // 입지 안건 (노선 계획 포함)
+        picking = null; pickAt = null; // 고르기 끝
+        toast(d ? '입지 결정 방식을 왼쪽 결재 안건에서 고르세요. 통과하면 노선도에 공사 구간이 생깁니다.' : '올해 설치하기로 정한 시설만, 한 번 놓을 수 있어요.'); // 안내
+        refresh(); // 화면 갱신
+      });
+      return; // 창에서 고를 때까지
+    }
     const d = siteFacility(sim, ctx, picking, unit, pickAt && unit === selectedUnit ? pickAt : undefined); // 입지 안건 만들기 (core, 누른 자리 함께)
     picking = null; pickAt = null; // 고르기 끝
     toast(d ? '입지 결정 방식을 왼쪽 결재 안건에서 고르세요.' : '올해 설치하기로 정한 시설만, 한 번 놓을 수 있어요.'); // 안내
@@ -423,7 +461,7 @@ async function start() {
     else if (id === 'complaints') openComplaints(); // 민원 → 서랍의 민원 칸
     else if (id === 'chronicle') openChronicle(sim.chronicle, null, locate); // 연대기
     else if (id === 'news') openPaper(buildPaper(sim, ctx), dateLabel(sim.nation.turn), (did) => { const d = sim.decisions.find((x) => x.id === did); if (d) showArticle(d); }, locate); // 신문 4면 (결재 기사 → 기사 크게 보기)
-    else if (id === 'save') openSavePanel(save, (d) => { applySave(sim, d); afterLoad(`불러왔다: ${d.label}`); }, () => { applySave(sim, { ...save(), sim: createSim(ctx, sim.setup, sim.seed) }); afterLoad(`시드 ${sim.seed}로 처음부터 다시 시작했다.`); }, (m) => toast(m)); // 저장 · 불러오기
+    else if (id === 'save') openSavePanel(save, (d) => { applySave(sim, d); afterLoad(`불러왔다: ${d.label}`); }, () => { applySave(sim, { ...save(), sim: createSim(ctx, sim.setup, sim.seed) }); afterLoad(`시드 ${sim.seed}로 처음부터 다시 시작했다.`); }, (m) => toast(m), downloadTransit); // 저장 · 불러오기
     else if (id === 'papers') toast(`결재 대기 안건 ${sim.decisions.length}건 (왼쪽 결재 안건)`); // 서류
     else if (id !== 'map') toast(`${MENU_ITEMS.find((m) => m.id === id)?.label}: 준비 중`); // 준비 중
   }
@@ -432,7 +470,7 @@ async function start() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerOpen) setDrawer(false); });
 
   // 지도 모드 버튼
-  const READY_MODES = ['base', 'poll', 'true', 'events', 'industry']; // 구현된 모드
+  const READY_MODES = ['base', 'poll', 'true', 'events', 'industry', 'transit']; // 구현된 모드
   const drawModes = () => renderMapModes($('map-modes'), mapMode, (id) => {
     if (!READY_MODES.includes(id)) { toast(`지도 모드 「${MAP_MODES.find((m) => m.id === id)?.label}」: 준비 중`); return; } // 준비 중
     mapMode = id; // 모드 바꾸기
@@ -476,6 +514,7 @@ async function start() {
   // 확대 단계가 바뀌면: 처음으로 크게 확대했을 때 읍면동 데이터 불러오기 (5단계)
   mapView.onZoom((z) => {
     zoom = z; // 확대 단계 기억
+    if (z >= 11.5 && !busLoaded) { busLoaded = true; loadBusStops().then((fc) => mapView.setBusStops(fc)); } // 크게 확대하면 버스정류장 점 (약 4MB, 처음 한 번)
     if (z >= 9 && !dongLayer) {
       loadDongs().then((layer) => { dongLayer = layer; mapView.setDongs(layer.dongs); refresh(); }); // 읍면동 불러와서 그리기
     } else refresh(); // 이름표 갱신

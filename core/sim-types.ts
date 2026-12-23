@@ -14,6 +14,7 @@ import type { Effect } from './catalog';
 import type { RegionStats } from './regionstats';
 import type { YearStart, YearReport } from './yearend';
 import type { YearPlan } from './yearplan';
+import type { TransitEdit } from './transit';
 
 // 결정 패널의 선택지 하나
 export interface DecisionOption {
@@ -82,6 +83,7 @@ export interface Sim {
   pendingNews: string[]; // 다음 턴 아침 신문에 실릴 이번 턴 결정 결과 (G-41: 결과는 다음 턴 아침 신문)
   hand: HandCard[]; // 올해의 과제 후보 의제 카드 (매년 1분기 3장, 고르면 사라짐)
   yearPlan?: YearPlan; // 올해의 과제 (정책 · 시설, core/yearplan.ts)
+  transit?: TransitEdit; // 내 판의 노선도 변경분 (놓은 역 · 이은 구간 · 새 노선, core/transit.ts)
   track: HomeTrack; // 내 지역 기록 (V-46 지역 현황: 6턴 꺾은선 · 내 기여분)
   seed: number; // 이 판의 시드 (G-54: 같은 시드 + 같은 선택 = 같은 판)
   rngState: number; // 시드 난수의 지금 상태 (저장하면 이어서 같은 난수가 나옴)
@@ -134,5 +136,7 @@ export interface SimContext {
   unitName(unit: string): string; // 시군구 → 이름 (예: 경기도 파주시)
   unitNeighbors(unit: string): string[]; // 시군구 → 맞닿은 시군구
   tagsOf(unit: string): string[]; // 시군구 → 지역 유형 태그
+  stationsIn(unit: string): { metro: number; rail: number }; // 시군구 안 실제 역 수 (도시 · 광역철도 / 기차역, engine/transit.ts)
+  busDensity(unit: string): number | null; // 버스정류장 밀도 (곳/km², 데이터가 없으면 null)
   neighborsOf(owned: string[]): string[]; // 영토(시도) → 붙어 있는 독립 시도
 }

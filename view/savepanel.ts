@@ -61,7 +61,8 @@ export function pickFile(): Promise<SaveData | null> {
 
 // 저장 · 불러오기 창 열기
 // current = 지금 판을 세이브로 만드는 함수, onLoad = 세이브를 불러왔을 때, onRestart = 같은 시드로 처음부터
-export function openSavePanel(current: () => SaveData, onLoad: (d: SaveData) => void, onRestart: () => void, toast: (m: string) => void): void {
+// onExportTransit = 노선도 내보내기 (GeoJSON)
+export function openSavePanel(current: () => SaveData, onLoad: (d: SaveData) => void, onRestart: () => void, toast: (m: string) => void, onExportTransit?: () => void): void {
   document.querySelector('.modal-back')?.remove(); // 열린 창 닫기
   const back = document.createElement('div'); // 어두운 배경
   back.className = 'modal-back'; // 꾸미기는 style.css
@@ -90,6 +91,7 @@ export function openSavePanel(current: () => SaveData, onLoad: (d: SaveData) => 
           <div class="save-actions">
             <button class="exp">JSON 파일로 내보내기</button>
             <button class="imp">JSON 파일 불러오기</button>
+            ${onExportTransit ? '<button class="exp-transit" title="기본 노선도 + 이 판에서 바뀐 역 · 구간 (QGIS에서 열어 SHP로 저장 가능)">노선도 내보내기 (GeoJSON)</button>' : ''}
             <button class="restart" title="같은 시드 · 같은 시작 선택으로 처음부터 (같은 선택이면 같은 판)">시드 ${now.sim.seed}로 처음부터</button>
           </div>
           <p class="muted save-help">저장은 이 브라우저에만 남습니다. 다른 기기로 옮기거나 형에게 보내려면 JSON 파일로 내보내세요.</p>
@@ -110,6 +112,7 @@ export function openSavePanel(current: () => SaveData, onLoad: (d: SaveData) => 
       draw(); // 다시 그리기
     }));
     back.querySelector('.exp')!.addEventListener('click', () => download(current())); // 내보내기
+    back.querySelector('.exp-transit')?.addEventListener('click', () => onExportTransit?.()); // 노선도 내보내기
     back.querySelector('.imp')!.addEventListener('click', async () => {
       try { const d = await pickFile(); if (d) { close(); onLoad(d); } } catch (e) { toast(`불러오지 못했다: ${(e as Error).message}`); } // 파일 불러오기
     });

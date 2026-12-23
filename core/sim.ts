@@ -24,6 +24,7 @@ import { findAgenda, findOrigin, findStance, STANCES } from './stances';
 import { initRegionStats, stepRegionStats } from './regionstats';
 import { mulberry32, newSeed } from './rng';
 import { dealPlanCards, PLAN_SCALE } from './yearplan';
+import type { StationPlan } from './transit';
 
 // 이 판의 다음 난수 (시드 난수: 상태를 sim에 저장하므로 저장 · 불러오기 뒤에도 이어짐)
 export function nextRandom(sim: Sim): number {
@@ -140,11 +141,11 @@ export function resolveDecision(sim: Sim, ctx: SimContext, decisionId: string, o
 
 // 올해 설치할 시설의 위치를 골랐을 때 → 입지 결정 안건 만들기
 // at = 지도에서 누른 정확한 자리 (경도, 위도) — 시설 아이콘을 그 자리에 찍음
-export function siteFacility(sim: Sim, ctx: SimContext, facilityId: string, unit: string, at?: [number, number]): Decision | null {
+export function siteFacility(sim: Sim, ctx: SimContext, facilityId: string, unit: string, at?: [number, number], station?: StationPlan): Decision | null {
   const plan = sim.yearPlan; // 올해의 과제
   if (!plan || plan.facility !== facilityId || plan.placed) return null; // 올해 설치하기로 정한 시설만, 한 번
   plan.placed = true; // 위치 정함
-  return startSiting(sim, ctx, facilityId, unit, at); // 안건 만들기
+  return startSiting(sim, ctx, facilityId, unit, at, station); // 안건 만들기 (지하철역이면 노선 계획 포함)
 }
 
 // 정책의 지역별 효과 (태그마다 다르게): 이기는 지역 · 지는 지역이 생김

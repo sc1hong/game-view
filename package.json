@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "build:map": "node scripts/build-map.mjs"
+    "build:map": "node scripts/build-map.mjs",
+    "build:transit": "node scripts/build-transit.mjs"
   },
   "dependencies": {
     "maplibre-gl": "^5.0.0",

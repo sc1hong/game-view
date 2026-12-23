@@ -572,3 +572,7 @@ svg.tv { display: block; width: 100%; height: auto; padding: 0 12px; }
 .planbar .pb-title { color: var(--gold); } .planbar .pb-item small { color: var(--on-frame-2); margin-left: 3px; } .planbar .muted { color: var(--on-frame-2); }
 .planbar .pb-place { padding: 3px 10px; border-radius: 12px; border: 1px solid var(--gold); background: transparent; color: var(--on-frame); cursor: pointer; font-size: 12.5px; } /* 위치 정하기 */
 .planbar .pb-place.on { background: var(--gold); color: var(--frame); }
+
+/* 역 이름 풍선 (교통 층) */
+.station-pop .maplibregl-popup-content { padding: 4px 8px; border-radius: 6px; font-size: 12px; background: rgba(251,248,241,.97); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.station-pop small { color: var(--meok3); }

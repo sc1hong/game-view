@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────
 
 // MapLibre 지도 라이브러리 (무료, 오픈소스)
-import maplibregl, { type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
+import maplibregl, { type GeoJSONSource, type StyleSpecification, type ExpressionSpecification } from 'maplibre-gl';
 // MapLibre 기본 화면 스타일 (확대/축소 버튼 모양 등)
 import 'maplibre-gl/dist/maplibre-gl.css';
 // GeoJSON 타입
@@ -50,6 +50,8 @@ export interface MapView {
   setHarm(unitIds: string[]): void; // 님비 피해 범위 표시 (V-12)
   setMarkers(markers: MapMarker[]): void; // 사업 위치 · 시위 현수막 등 지도 위 표시
   setDongs(fc: FeatureCollection<Geometry, { id: string }>): void; // 읍면동 경계 (5단계)
+  setTransit(lines: FeatureCollection, stations: FeatureCollection): void; // 철도 노선 · 역 (기본 노선도 + 내 판의 변경분)
+  setBusStops(fc: FeatureCollection): void; // 버스정류장 점 (크게 확대했을 때만 보임)
   setDongLabels(labels: MapLabel[]): void; // 읍면동 이름표 (선택 · 내 지역 안만)
   setPicking(on: boolean): void; // 위치 고르기 모드 (시설 배치 시 커서 바뀜)
   onZoom(handler: (zoom: number) => void): void; // 확대 단계가 바뀔 때 실행할 함수 등록
@@ -61,7 +63,7 @@ export interface MapView {
 }
 
 // 지도 모드 색 종류: 여론(빨강~초록) / 열기(옅은 노랑~진한 주홍) / 범주(있음 · 없음)
-export type Ramp = 'opinion' | 'heat' | 'category';
+export type Ramp = 'opinion' | 'heat' | 'category' | 'transit';
 
 // 지도 위 표시 하나 (사업 = 쪽빛 원, 현수막 = 시위 · 민원)
 export interface MapMarker {
@@ -77,6 +79,7 @@ export interface MapMarker {
 const RAMP_COLORS: Record<Ramp, unknown> = {
   opinion: stepExpression(STEPS.opinion, 50), // 중립 먹 단색 5단계 (C안 · G-56 ④: 진할수록 지지 높음)
   heat: stepExpression(STEPS.heat, 0), // 사건 영향: 먹 단색 5단계 (주홍은 도장 · 민원 · 현수막에만)
+  transit: stepExpression(STEPS.transit, 0), // 교통: 버스정류장 밀도 5단계
   category: ['interpolate', ['linear'], ['coalesce', ['feature-state', 'v'], 0], 0, '#F7F5F0', 1, '#2F4A6D'], // 0 = 없음, 1 = 있음 (쪽빛)
 };
 
@@ -84,6 +87,7 @@ const RAMP_COLORS: Record<Ramp, unknown> = {
 export interface MapOptions {
   center: [number, number]; // 처음 보는 위치 (경도, 위도)
   zoom: number; // 처음 확대 정도
+  transitAttribution?: string; // 교통 데이터 출처 (노선 · 역 · 버스정류장)
 }
 
 // 빈 GeoJSON (처음에 아무것도 없을 때 사용)
@@ -295,6 +299,24 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
       map.addLayer({ id: 'units-pv-down', type: 'fill', source: 'units', paint: { 'fill-pattern': 'hatch-meok', 'fill-opacity': ['case', ['==', ['feature-state', 'pv'], -1], 0.9, 0] } }); // 내릴 곳 빗금
       map.addLayer({ id: 'units-pv-up', type: 'line', source: 'units', paint: { 'line-color': '#2B2A27', 'line-width': ['case', ['==', ['feature-state', 'pv'], 1], 3.5, 0] } }); // 오를 곳 테두리
 
+      // ── 교통: 철도 노선 · 역 · 버스정류장 (실제 데이터 + 내 판의 변경분, engine/transit.ts) ──
+      map.addSource('transit-lines', { type: 'geojson', data: EMPTY, attribution: options.transitAttribution }); // 노선 (출처 표시)
+      map.addSource('transit-stations', { type: 'geojson', data: EMPTY }); // 역
+      map.addSource('bus-stops', { type: 'geojson', data: EMPTY }); // 버스정류장 (크게 확대하면 채움)
+      map.addLayer({ id: 'bus-stops', type: 'circle', source: 'bus-stops', minzoom: 12, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 1.6, 15, 3.2], 'circle-color': '#2F4A6D', 'circle-opacity': 0.85, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 0.7 } }); // 버스정류장 = 작은 쪽빛 점 (흰 테두리: 교통 모드의 진한 칸 위에서도 보이게)
+      const lw = (a: number, b: number) => ['interpolate', ['linear'], ['zoom'], 5, a, 12, b] as ExpressionSpecification; // 확대할수록 굵게
+      map.addLayer({ id: 'transit-rail', type: 'line', source: 'transit-lines', filter: ['all', ['==', ['get', 'kind'], 'rail'], ['==', ['get', 'status'], 'done']], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#2B2A27', 'line-width': lw(1.6, 4) } }); // 철도 = 먹색 바탕
+      map.addLayer({ id: 'transit-rail-dash', type: 'line', source: 'transit-lines', filter: ['all', ['==', ['get', 'kind'], 'rail'], ['==', ['get', 'status'], 'done']], paint: { 'line-color': '#FFFFFF', 'line-width': lw(0.7, 2), 'line-dasharray': [3, 3] } }); // 흰 마디 (철도 무늬)
+      map.addLayer({ id: 'transit-metro', type: 'line', source: 'transit-lines', minzoom: 6, filter: ['all', ['==', ['get', 'kind'], 'metro'], ['==', ['get', 'status'], 'done']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': lw(0.7, 3.2), 'line-opacity': 0.85 } }); // 도시 · 광역철도 = 노선 색
+      map.addLayer({ id: 'transit-build', type: 'line', source: 'transit-lines', filter: ['==', ['get', 'status'], 'build'], paint: { 'line-color': '#B08A2E', 'line-width': lw(2, 4.5), 'line-dasharray': [1.5, 1.2] } }); // 공사 중 구간 = 금색 점선
+      map.addLayer({ id: 'transit-stations-metro', type: 'circle', source: 'transit-stations', minzoom: 10.5, filter: ['all', ['get', 'metro'], ['!', ['get', 'rail']]], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10.5, ['case', ['>', ['get', 'lines'], 1], 2.6, 1.8], 14, ['case', ['>', ['get', 'lines'], 1], 6.5, 4.5]], 'circle-color': '#FFFFFF', 'circle-stroke-color': ['case', ['==', ['get', 'status'], 'build'], '#B08A2E', '#2B2A27'], 'circle-stroke-width': ['case', ['get', 'mine'], 2.5, 1.3] } }); // 도시철도역 (환승역은 크게, 내가 놓은 역은 금색 테두리)
+      map.addLayer({ id: 'transit-stations-rail', type: 'circle', source: 'transit-stations', minzoom: 5.5, filter: ['get', 'rail'], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 5.5, 1.8, 9, 3, 13, 6], 'circle-color': '#FFFFFF', 'circle-stroke-color': '#2B2A27', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 5.5, 1.2, 13, 2.6] } }); // 기차역 = 굵은 먹 테두리
+      const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8, className: 'station-pop' }); // 역 이름 풍선
+      for (const layer of ['transit-stations-metro', 'transit-stations-rail']) {
+        map.on('mouseenter', layer, (e) => { const p = e.features?.[0]?.properties as { name?: string; rail?: boolean; lines?: number; status?: string } | undefined; if (!p) return; popup.setLngLat(e.lngLat).setHTML(`<b>${p.name}</b> <small>${p.rail ? '기차역' : '도시철도역'}${(p.lines ?? 0) > 1 ? ` · 환승 ${p.lines}개 노선` : ''}${p.status === 'build' ? ' · 공사 중' : ''}</small>`).addTo(map); }); // 마우스 올리면 이름
+        map.on('mouseleave', layer, () => popup.remove()); // 벗어나면 지우기
+      }
+
       // ── 선택 강조: 소속 시도(파란 굵은 선) + 선택 시군구(노란 채우기 + 선) ──
       map.addLayer({
         id: 'regions-selected', type: 'line', source: 'regions', // 선택된 시도 테두리
@@ -405,6 +427,15 @@ export function createMapView(container: HTMLElement, options: MapOptions): MapV
         if (mk.onClick) el.addEventListener('click', (ev) => { ev.stopPropagation(); mk.onClick!(); }); // 누르면 실행 (지도 클릭으로 번지지 않게)
         return new maplibregl.Marker({ element: el }).setLngLat(mk.lngLat).addTo(map); // 지도에 붙이기
       });
+    },
+
+    setTransit(lines, stations) {
+      (map.getSource('transit-lines') as GeoJSONSource).setData(lines); // 노선
+      (map.getSource('transit-stations') as GeoJSONSource).setData(stations); // 역
+    },
+
+    setBusStops(fc) {
+      (map.getSource('bus-stops') as GeoJSONSource).setData(fc); // 버스정류장
     },
 
     setDongs(fc) {

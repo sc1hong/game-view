@@ -11,6 +11,8 @@ import type { Decision, Sim, SimContext } from './sim-types';
 import type { Project } from './progress';
 import { record } from './chronicle';
 import { shiftTruth } from './opinion';
+import type { StationPlan } from './transit';
+import { metroCount, stationGain, gainWord, startStation, finishStation } from './transit';
 
 // 시설 카드 하나
 export interface Facility {
@@ -71,20 +73,21 @@ function opposition(sim: Sim, unit: string): number {
 }
 
 // 위치를 고르면 → 입지 결정 방식을 묻는 결재 안건 만들기
-export function startSiting(sim: Sim, ctx: SimContext, facilityId: string, unit: string, at?: [number, number]): Decision | null {
+// station = 지하철역이면 어느 노선을 이을지 (노선도가 바뀜, core/transit.ts)
+export function startSiting(sim: Sim, ctx: SimContext, facilityId: string, unit: string, at?: [number, number], station?: StationPlan): Decision | null {
   const f = findFacility(facilityId); // 시설
   if (!f) return null; // 없는 시설
   const entry = record(sim.chronicle, { turn: sim.nation.turn, kind: 'facility', unit, causes: [], text: `${f.name} 후보지로 ${ctx.unitName(unit)}이(가) 거론됐다.` }); // 연대기
   const d: Decision = {
     id: entry.id, kind: 'siting', unit, origin: entry.id, // 결재 안건 (ID = 시설 기록 ID, G-54)
     title: `${f.icon} ${f.name} 입지: ${ctx.unitName(unit)}`,
-    desc: `${f.desc} 이익 범위: ${f.benefit} · 피해 범위: ${f.harm ? '이웃 시군구까지' : '해당 시군구'} · 기간 ${f.turns}턴`,
+    desc: `${f.desc} 이익 범위: ${f.benefit} · 피해 범위: ${f.harm ? '이웃 시군구까지' : '해당 시군구'} · 기간 ${f.turns}턴${station ? ` · ${gainWord(metroCount(sim, ctx, unit))} · ${station.line ? '기존 노선 연장' : '새 노선'}` : ''}`,
     options: f.nimby ? METHODS : METHODS.filter((m) => m.id !== 'split'), // 유치 시설은 분산 없음
     tips: [
       { who: '박서연 · 정책통', text: f.nimby ? '주민 동의 없이 밀어붙이면 다음 시설은 더 어려워져요.' : '유치에 실패한 동네 마음도 챙기셔야 합니다.' }, // 엇갈리는 조언 1
       { who: '최강민 · 조직통', text: f.nimby ? '시간 끌면 반대 조직만 커집니다.' : '이건 우리 지역 공적이에요. 확실히 가져오시죠.' }, // 엇갈리는 조언 2
     ],
-    data: { facility: f.id, ...(at ? { at: at.map((v) => v.toFixed(5)).join(',') } : {}) }, // 시설 ID + 놓은 자리 ("경도,위도")
+    data: { facility: f.id, ...(at ? { at: at.map((v) => v.toFixed(5)).join(',') } : {}), ...(station ? { station: JSON.stringify(station) } : {}) }, // 시설 ID + 놓은 자리 ("경도,위도") + 지하철 노선 계획
   };
   sim.decisions.unshift(d); // 맨 앞에 넣기 (바로 결정하도록)
   sim.sitedFacilities.push(f.id); // 이번 턴 이 시설은 한 번만
@@ -149,6 +152,7 @@ export function resolveSiting(sim: Sim, ctx: SimContext, d: Decision, method: st
     ...(d.data?.at ? { at: d.data.at.split(',').map(Number) as [number, number] } : {}), // 놓은 자리
   };
   sim.progress.projects.push(project); // 진행 중 사업에 추가
+  if (d.data?.station) startStation(sim, JSON.parse(d.data.station) as StationPlan, unit, project.id); // 지하철역: 노선도에 공사 중 역 · 구간 (점선)
   return [`${f.icon} ${f.name} 사업 시작 (${where}, ${project.turnsLeft}턴)`]; // 알림
 }
 
@@ -158,13 +162,21 @@ export function completeFacility(sim: Sim, ctx: SimContext, p: Project): string[
   if (!f) return []; // 시설 사업이 아니면 무시
   sim.needs[f.need] = Math.max(0, (sim.needs[f.need] ?? 0) - 60); // 수요 크게 해소
   const sido = ctx.sidoOf(p.unit); // 설치 시도
-  const benefitUnits = f.benefit === '전국' ? ctx.unitIds : f.benefit === '광역' ? ctx.unitIds.filter((u) => ctx.sidoOf(u) === sido) : [p.unit]; // 이익 범위
-  const gain = f.benefit === '전국' ? 1 : f.benefit === '광역' ? 3 : 6; // 넓게 퍼질수록 1인당 이익은 작음
-  benefitUnits.forEach((u) => shiftTruth(sim.opinion[u], +gain)); // 이익 지역 민심 상승
+  const before = f.id === 'subway' ? metroCount(sim, ctx, p.unit) : 0; // 지하철역: 완공 전 그 시군구 역 수
+  const st = f.id === 'subway' ? finishStation(sim, p.id) : undefined; // 노선도: 공사 중 → 완공 (실선)
+  if (f.id === 'subway') { // 지하철역: 역이 없는 동네일수록 효과 큼 · 이웃도 조금 · 집값 ↑ → 원주민 불만
+    shiftTruth(sim.opinion[p.unit], +stationGain(before)); // 그 시군구
+    ctx.unitNeighbors(p.unit).forEach((u) => shiftTruth(sim.opinion[u], +1)); // 이웃 (역세권이 번짐)
+    sim.opinion[p.unit].fuel = clamp(sim.opinion[p.unit].fuel + 3); // 집값 ↑ → 세입자 · 원주민 불만 (성공의 비용)
+  } else {
+    const benefitUnits = f.benefit === '전국' ? ctx.unitIds : f.benefit === '광역' ? ctx.unitIds.filter((u) => ctx.sidoOf(u) === sido) : [p.unit]; // 이익 범위
+    const gain = f.benefit === '전국' ? 1 : f.benefit === '광역' ? 3 : 6; // 넓게 퍼질수록 1인당 이익은 작음
+    benefitUnits.forEach((u) => shiftTruth(sim.opinion[u], +gain)); // 이익 지역 민심 상승
+  }
   if (f.nimby && sim.nation.local[p.unit]) sim.nation.local[p.unit].damage += 1; // 기피 시설: 피해 누적 +1 ("또 우리냐")
   (sim.built ??= []).push({ facility: f.id, unit: p.unit, at: p.at, turn: sim.nation.turn }); // 완공 시설 → 지도에 계속 남음
   record(sim.chronicle, { turn: sim.nation.turn, kind: 'facility', unit: p.unit, causes: [], text: `${f.name} 완공 (${ctx.unitName(p.unit)}). ${NEED_LABELS[f.need]} 수요가 줄었다.` }); // 연대기
-  return [`🏁 ${f.name} 완공! (${ctx.unitName(p.unit)})`]; // 알림
+  return [`🏁 ${f.name} 완공! (${ctx.unitName(p.unit)})${st ? ` — 「${st.name}」역 개통, 노선도에 반영 (${gainWord(before)})` : ''}`]; // 알림
 }
 
 // 매 턴 수요가 쌓임. 100이 넘으면 대란 (지연된 청구서)
