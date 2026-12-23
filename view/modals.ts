@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────
 
 // 필요한 타입 · 도구 가져오기
+import { closeBack } from './anim'; // 창 닫기 연출 (평가 round 1)
 import type { ChronicleEntry } from '../core/chronicle';
 import { traceBack } from '../core/chronicle';
 import type { NewsItem, Decision } from '../core/sim-types';
@@ -20,8 +21,8 @@ function openModal(title: string, body: string): HTMLElement {
   back.className = 'modal-back'; // 꾸미기는 style.css에서
   back.innerHTML = `<div class="modal"><div class="modal-head serif">${title}<button class="modal-close" title="닫기">✕</button></div><div class="modal-body">${body}</div></div>`; // 창
   document.body.appendChild(back); // 화면에 붙이기
-  back.addEventListener('click', (e) => { if (e.target === back) back.remove(); }); // 바깥을 누르면 닫기
-  back.querySelector('.modal-close')!.addEventListener('click', () => back.remove()); // ✕ 누르면 닫기
+  back.addEventListener('click', (e) => { if (e.target === back) closeBack(back); }); // 바깥을 누르면 닫기
+  back.querySelector('.modal-close')!.addEventListener('click', () => closeBack(back)); // ✕ 누르면 닫기
   return back.querySelector('.modal-body') as HTMLElement; // 내용 상자
 }
 
@@ -44,7 +45,7 @@ export function openChronicle(list: ChronicleEntry[], focusId: string | null, on
     body.innerHTML = `${chainText}<ul class="chr-list">${rows}</ul>`; // 내용 채우기
     body.querySelectorAll<HTMLElement>('.chr').forEach((li) => li.addEventListener('click', () => draw(li.dataset.id!))); // 기록 누르면 되짚기
     body.querySelector('.tree-open')?.addEventListener('click', () => openActualTree(list, focus!)); // 실제로 간 길을 나무로
-    body.querySelectorAll<HTMLElement>('.chr-go').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); document.querySelector('.modal-back')?.remove(); onLocate(b.dataset.unit!); })); // 📍 누르면 지도 이동
+    body.querySelectorAll<HTMLElement>('.chr-go').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); closeBack(document.querySelector('.modal-back')); onLocate(b.dataset.unit!); })); // 📍 누르면 지도 이동
   };
   draw(focusId); // 처음 그리기
 }
@@ -88,9 +89,9 @@ export function openArticle(a: ArticleData, onChoose: (optionId: string) => void
     btn.insertAdjacentHTML('beforeend', '<span class="stamp">결정</span>'); // 인주 도장 찍기
     body.querySelector('.respond')!.classList.add('done'); // 나머지 흐리게 (잠김)
     onChoose(btn.dataset.opt!); // 고르기 (결재 안건과 같은 처리, 잠김)
-    setTimeout(() => document.querySelector('.modal-back')?.remove(), 1200); // 도장을 잠깐 보여 준 뒤 닫기
+    setTimeout(() => closeBack(document.querySelector('.modal-back')), 1200); // 도장을 잠깐 보여 준 뒤 닫기
   }));
-  body.querySelectorAll<HTMLElement>('.briefs [data-unit]').forEach((b) => b.addEventListener('click', () => { document.querySelector('.modal-back')?.remove(); onLocate(b.dataset.unit!); })); // 단신 → 그 지역으로
+  body.querySelectorAll<HTMLElement>('.briefs [data-unit]').forEach((b) => b.addEventListener('click', () => { closeBack(document.querySelector('.modal-back')); onLocate(b.dataset.unit!); })); // 단신 → 그 지역으로
 }
 
 // 기사용 큰 장면 그림 (먹 + 인주 한 점, 판화풍 자리)

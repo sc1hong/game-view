@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────
 
 // 필요한 타입 가져오기
+import { closeBack } from './anim'; // 창 닫기 연출 (평가 round 1)
 import type { PaperPage, Section } from '../core/paper';
 
 // 마지막으로 본 면 (다시 열면 그 면, 단 결정 필요 기사가 있으면 그 면부터)
@@ -18,7 +19,7 @@ export function openPaper(pages: PaperPage[], dateText: string, onDecision: (id:
   const back = document.createElement('div'); // 어두운 배경
   back.className = 'modal-back'; // 꾸미기는 style.css
   document.body.appendChild(back); // 화면에 붙이기
-  const close = () => back.remove(); // 닫기
+  const close = () => closeBack(back); // 닫기
   back.addEventListener('click', (e) => { if (e.target === back) close(); }); // 바깥 누르면 닫기
   let now: Section = pages.find((p) => p.pending)?.no ?? lastPage; // 처음 보일 면 (결정 필요가 있는 면 우선)
 

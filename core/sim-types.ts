@@ -83,6 +83,7 @@ export interface Sim {
   pendingNews: string[]; // 다음 턴 아침 신문에 실릴 이번 턴 결정 결과 (G-41: 결과는 다음 턴 아침 신문)
   hand: HandCard[]; // 올해의 과제 후보 의제 카드 (매년 1분기 3장, 고르면 사라짐)
   yearPlan?: YearPlan; // 올해의 과제 (정책 · 시설, core/yearplan.ts)
+  playedAgendas?: string[]; // 지난 해들에 올해의 정책으로 고른 의제 (다시 후보에 안 나옴)
   transit?: TransitEdit; // 내 판의 노선도 변경분 (놓은 역 · 이은 구간 · 새 노선, core/transit.ts)
   track: HomeTrack; // 내 지역 기록 (V-46 지역 현황: 6턴 꺾은선 · 내 기여분)
   seed: number; // 이 판의 시드 (G-54: 같은 시드 + 같은 선택 = 같은 판)

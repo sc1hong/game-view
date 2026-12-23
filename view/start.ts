@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────
 
 // 필요한 타입 · 데이터 가져오기
+import { closeBack } from './anim'; // 창 닫기 연출 (평가 round 1)
 import type { SimSetup } from '../core/sim-types';
 import type { SaveData } from '../core/save';
 import { pickFile } from './savepanel';
@@ -101,11 +102,11 @@ export function chooseSetup(units: StartUnit[], defaultUnit: string, auto: SaveD
       back.querySelector<HTMLInputElement>('.seed-in')?.addEventListener('input', (e) => (seedText = (e.target as HTMLInputElement).value)); // 시드 입력 기억
       back.querySelector('.start-go')?.addEventListener('click', () => { // 새 판 시작
         const seed = Number(seedText.trim()); // 시드 (숫자가 아니면 무작위)
-        back.remove(); resolve({ setup: { home: unit, origin, stance, stance2, stars: d.stars, merit: d.merit }, seed: Number.isInteger(seed) && seed > 0 ? seed : undefined });
+        closeBack(back); resolve({ setup: { home: unit, origin, stance, stance2, stars: d.stars, merit: d.merit }, seed: Number.isInteger(seed) && seed > 0 ? seed : undefined });
       });
-      back.querySelector('.resume')?.addEventListener('click', () => { back.remove(); resolve({ load: auto! }); }); // 이어하기
+      back.querySelector('.resume')?.addEventListener('click', () => { closeBack(back); resolve({ load: auto! }); }); // 이어하기
       back.querySelector('.load-file')?.addEventListener('click', async () => { // 파일 불러오기
-        try { const d = await pickFile(); if (d) { back.remove(); resolve({ load: d }); } } catch (e) { alert(`불러오지 못했습니다: ${(e as Error).message}`); }
+        try { const d = await pickFile(); if (d) { closeBack(back); resolve({ load: d }); } } catch (e) { alert(`불러오지 못했습니다: ${(e as Error).message}`); }
       });
     };
     draw(); // 처음 그리기

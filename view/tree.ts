@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────
 
 // 필요한 타입 · 도구 가져오기
+import { closeBack } from './anim'; // 창 닫기 연출 (평가 round 1)
 import type { Decision } from '../core/sim-types';
 import type { ChronicleEntry } from '../core/chronicle';
 import { traceBack } from '../core/chronicle';
@@ -22,7 +23,7 @@ function openTreeModal(title: string, sub: string, body: string): HTMLElement {
   back.className = 'modal-back'; // 꾸미기는 style.css
   back.innerHTML = `<div class="modal tree-modal"><div class="modal-head"><span><b class="serif">${title}</b><span class="tsub">${sub}</span></span><button class="modal-close" title="닫기 (Esc)">✕</button></div><div class="modal-body">${body}</div></div>`; // 창
   document.body.appendChild(back); // 화면에 붙이기
-  const close = () => { back.remove(); document.removeEventListener('keydown', esc); }; // 닫기
+  const close = () => { closeBack(back); document.removeEventListener('keydown', esc); }; // 닫기
   const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); }; // Esc로 닫기
   document.addEventListener('keydown', esc); // Esc 연결
   back.addEventListener('click', (e) => { if (e.target === back) close(); }); // 바깥 누르면 닫기

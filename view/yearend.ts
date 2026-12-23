@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────
 
 // 필요한 타입 · 도구 가져오기
+import { closeBack } from './anim'; // 창 닫기 연출 (평가 round 1)
 import type { Feature } from 'geojson';
 import type { YearReport } from '../core/yearend';
 import { choroSvg, opinionColor } from './minimap';
@@ -54,8 +55,8 @@ export function openYearReport(r: YearReport, features: Feature[], home: string[
   const range = back.querySelector<HTMLInputElement>('.yc-range')!; // 슬라이더
   const set = () => (clip.style.clipPath = `inset(0 ${100 - Number(range.value)}% 0 0)`); // 왼쪽 value%만 1월
   range.addEventListener('input', set); set(); // 처음 50%
-  const close = () => { back.remove(); onClose(); }; // 닫기
+  const close = () => { closeBack(back); onClose(); }; // 닫기
   back.querySelector('.year-go')!.addEventListener('click', close); // 새해 시작
-  back.querySelector('.year-chr')!.addEventListener('click', () => { back.remove(); onClose(); onChronicle(); }); // 연대기로
-  back.querySelectorAll<HTMLElement>('.year-changes [data-unit]').forEach((li) => li.addEventListener('click', () => { back.remove(); onClose(); onLocate(li.dataset.unit!); })); // 바뀐 곳 → 지도 이동
+  back.querySelector('.year-chr')!.addEventListener('click', () => { closeBack(back); onClose(); onChronicle(); }); // 연대기로
+  back.querySelectorAll<HTMLElement>('.year-changes [data-unit]').forEach((li) => li.addEventListener('click', () => { closeBack(back); onClose(); onLocate(li.dataset.unit!); })); // 바뀐 곳 → 지도 이동
 }

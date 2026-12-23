@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────
 
 // 필요한 도구 가져오기
+import { closeBack } from './anim'; // 창 닫기 연출 (평가 round 1)
 import type { SaveData } from '../core/save';
 import { readSave } from '../core/save';
 
@@ -67,7 +68,7 @@ export function openSavePanel(current: () => SaveData, onLoad: (d: SaveData) => 
   const back = document.createElement('div'); // 어두운 배경
   back.className = 'modal-back'; // 꾸미기는 style.css
   document.body.appendChild(back); // 화면에 붙이기
-  const close = () => back.remove(); // 닫기
+  const close = () => closeBack(back); // 닫기
   back.addEventListener('click', (e) => { if (e.target === back) close(); }); // 바깥 누르면 닫기
 
   const draw = () => {

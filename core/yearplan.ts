@@ -53,9 +53,11 @@ export const needsPlan = (sim: Sim) => quarterOf(sim.nation.turn) === 1 && sim.y
 // 올해 후보 카드 3장 나눠 주기 (첫 장은 주 기조, 나머지는 75% 주 기조 · 15% 보조 기조 · 10% 그 밖, 겹치지 않게)
 export function dealPlanCards(sim: Sim, random: () => number): void {
   sim.hand = []; // 지난 후보는 버림
-  const mine = findStance(sim.stance)?.agendas ?? []; // 주 기조 의제
-  const second = sim.stance2 ? findStance(sim.stance2)?.agendas ?? [] : []; // 보조 기조 의제
-  const others = STANCES.filter((s) => s.id !== sim.stance && s.id !== sim.stance2).flatMap((s) => s.agendas); // 그 밖
+  const played = new Set(sim.playedAgendas ?? []); // 이미 고른 의제 (고른 카드는 사라짐 — 다시 안 나옴)
+  const fresh = (list: { id: string }[]) => list.filter((a) => !played.has(a.id)); // 안 고른 것만
+  const mine = fresh(findStance(sim.stance)?.agendas ?? []); // 주 기조 의제
+  const second = fresh(sim.stance2 ? findStance(sim.stance2)?.agendas ?? [] : []); // 보조 기조 의제
+  const others = fresh(STANCES.filter((s) => s.id !== sim.stance && s.id !== sim.stance2).flatMap((s) => s.agendas)); // 그 밖
   for (let i = 0; i < PLAN_CARDS; i++) {
     const held = new Set(sim.hand.map((c) => c.agenda)); // 이미 든 카드
     const r = random(); // 0 ~ 1
@@ -80,6 +82,7 @@ export function decidePlan(sim: Sim, agendaId: string | null, facilityId: string
       const rel = relationOf(sim, a.id); // 기조 관계
       p.belief = Math.max(0, Math.min(100, p.belief + BELIEF_BY_RELATION[rel])); // 신념 (주 +2 · 보조 +1 · 반대 −4)
       agenda = a.id; // 확정
+      (sim.playedAgendas ??= []).push(a.id); // 고른 카드는 사라짐 (다음 해 후보에서 빠짐)
       record(sim.chronicle, { turn, kind: 'policy', causes: [], text: `${year}년차 올해의 정책: 「${a.name}」 (${RELATION_LABEL[rel]})` }); // 연대기
       sim.pendingNews.push(`올해의 정책: 「${a.name}」 — 네 분기에 걸쳐 효과`); // 아침 신문
       out.push(`📌 올해의 정책 「${a.name}」${BELIEF_BY_RELATION[rel] ? ` · 신념 ${BELIEF_BY_RELATION[rel] > 0 ? '+' : '−'}${Math.abs(BELIEF_BY_RELATION[rel])}` : ''}`); // 알림

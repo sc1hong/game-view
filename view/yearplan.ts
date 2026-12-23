@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────
 
 // 필요한 타입 · 부품 가져오기
+import { closeBack } from './anim'; // 창 닫기 연출 (평가 round 1)
 import type { Agenda } from '../core/stances';
 import type { Facility } from '../core/facilities';
 import type { Relation } from '../core/yearplan';
@@ -78,8 +79,8 @@ export function openYearPlan(c: PlanChoices, onDecide: (agendaId: string | null,
       </div>`; // 창 내용
     back.querySelectorAll<HTMLButtonElement>('[data-agenda]').forEach((b) => b.addEventListener('click', () => { agenda = agenda === b.dataset.agenda ? null : b.dataset.agenda!; draw(); })); // 의제 고르기 (다시 누르면 취소)
     back.querySelectorAll<HTMLButtonElement>('[data-facility]').forEach((b) => b.addEventListener('click', () => { facility = facility === b.dataset.facility ? null : b.dataset.facility!; draw(); })); // 시설 고르기
-    back.querySelector('.plan-skip')!.addEventListener('click', () => { back.remove(); onDecide(null, null); }); // 안 고르고 넘어감
-    back.querySelector('.plan-go')!.addEventListener('click', () => { back.remove(); onDecide(agenda, facility); }); // 정하기
+    back.querySelector('.plan-skip')!.addEventListener('click', () => { closeBack(back); onDecide(null, null); }); // 안 고르고 넘어감
+    back.querySelector('.plan-go')!.addEventListener('click', () => { closeBack(back); onDecide(agenda, facility); }); // 정하기
   };
   draw(); // 처음 그리기
 }

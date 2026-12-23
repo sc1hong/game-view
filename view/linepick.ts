@@ -5,6 +5,9 @@
 //   고르면 입지 안건으로 넘어가고, 입지가 통과하면 노선도에 공사 중 구간(금색 점선)이 생긴다
 // ─────────────────────────────────────────────
 
+// 필요한 도구 가져오기
+import { closeBack } from './anim'; // 창 닫기 연출 (평가 round 1)
+
 // 노선 후보 하나
 export interface LineOption {
   lineId: string; // 노선 ID
@@ -33,7 +36,7 @@ export function openLinePick(options: LineOption[], defaultName: string, gain: s
       </div>
     </div>`; // 창 내용
   document.body.appendChild(back); // 붙이기
-  const close = () => back.remove(); // 닫기
+  const close = () => closeBack(back); // 닫기
   back.querySelector('.modal-close')!.addEventListener('click', close); // ✕ = 취소 (위치 고르기는 계속)
   back.querySelectorAll<HTMLButtonElement>('.line-opt').forEach((b) => b.addEventListener('click', () => {
     const name = (back.querySelector('.line-name input') as HTMLInputElement).value.trim() || defaultName; // 역 이름

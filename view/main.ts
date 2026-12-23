@@ -335,18 +335,20 @@ async function start() {
     autoSave(save()); // 매 턴 끝 자동 저장 (G-54)
     refresh(); // 화면 갱신
     const steps = pickBriefing(sim, ctx, pollBefore); // 크게 바뀐 곳 최대 3곳 (G-56 ①)
-    runBriefing(steps, $('center'), mapReady ? mapView : { flyTo: () => {}, setPreview: () => {} }, (u) => unitPos.get(u), unitPos.get(sim.progress.player.homeUnits[0]), sim.progress.aides[0]?.name ?? '', () => showYearReport()); // 아침 브리핑 → (4분기를 마쳤으면) 연말 결산
+    const brief = () => runBriefing(steps, $('center'), mapReady ? mapView : { flyTo: () => {}, setPreview: () => {} }, (u) => unitPos.get(u), unitPos.get(sim.progress.player.homeUnits[0]), sim.progress.aides[0]?.name ?? '', planIfNeeded); // 아침 브리핑 → (1분기면) 올해의 과제
+    showYearReport(brief); // 4분기를 마쳤으면 연말 결산 먼저 → 새해 브리핑 (평가 round 1: 순서)
   }
 
   // 연말 결산 창 (아직 안 본 성적표가 있으면)
-  function showYearReport() {
+  // after = 결산 창을 닫은 뒤 할 일 (없으면 올해의 과제)
+  function showYearReport(after: () => void = planIfNeeded) {
     const r = sim.yearReport; // 가장 최근 성적표
-    if (!r || r.shown) { planIfNeeded(); return; } // 없거나 이미 봄 → (1분기면) 올해의 과제
+    if (!r || r.shown) { after(); return; } // 없거나 이미 봄 → 바로 다음 일
     r.shown = true; // 봤음 (세이브에도 남음)
     const home = sim.progress.player.homeUnits; // 내 지역
     const ids = new Set([...home, ...home.flatMap((u) => world.unitNeighbors(u))]); // 내 지역 + 이웃
     const feats = world.units.features.filter((f) => ids.has(f.properties.id)); // 그릴 시군구
-    openYearReport(r, feats, home, () => openChronicle(sim.chronicle, null, locate), locate, () => { refresh(); planIfNeeded(); }); // 창 열기 → 닫으면 새해 올해의 과제
+    openYearReport(r, feats, home, () => openChronicle(sim.chronicle, null, locate), locate, () => { refresh(); after(); }); // 창 열기 → 닫으면 다음 일 (새해 브리핑 → 올해의 과제)
   }
 
   // 올해의 과제 창 (매년 1분기, 아직 안 정했으면)
