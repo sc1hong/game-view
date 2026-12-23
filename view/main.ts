@@ -29,13 +29,15 @@ import { loadDongs, type DongLayer } from '../engine/dongs';
 import { createMapView, type Basemap, type Ramp, type MapMarker } from './map';
 import { renderTopbar } from './topbar';
 import { renderMenu, renderMapModes, MENU_ITEMS, MAP_MODES } from './menu';
-import { renderCharacter, renderDecision, resetDecisionView } from './leftpanel';
+import { renderCharacter, renderDecision, resetDecisionView, focusPendingDecision } from './leftpanel';
 import { chooseSetup } from './start';
 import { renderProgressPanel, focusSection } from './progresspanel';
 import { renderSelection, type SelectionInfo } from './selection';
 import { renderHand } from './cardhand';
 import { openChronicle, openNews, openArticle } from './modals';
-import { readingOf } from '../core/forecast'; // 측근 → 나무 읽기 방식 (경험 = 깊이 · 능력 = 정확도 · 충성 = 정직함)
+import { readingOf } from '../core/forecast';
+import { gateOf, dateLabel } from '../core/calendar'; // 턴 관문 · 날짜 (G-57)
+import { openYearReport } from './yearend'; // 연말 결산 화면 (V-54) // 측근 → 나무 읽기 방식 (경험 = 깊이 · 능력 = 정확도 · 충성 = 정직함)
 import { renderRegion } from './regionpanel';
 import { openForecastTree } from './tree';
 import { minimapSvg } from './minimap';
@@ -168,7 +170,7 @@ async function start() {
   // 기사 크게 보기 (V-44): 결재 안건과 같은 안건을 신문 전면으로
   function showArticle(d: Decision) {
     const near = sim.news.filter((n) => n.small); // 단신 = 전조
-    openArticle({ decision: d, place: world.unit(d.unit!)?.fullName ?? '', dateText: `${2026 + sim.nation.turn - 1}년 · ${sim.nation.turn}년차`, spread: spreadFor(sim.progress.player.homeUnits.includes(d.unit ?? '')), briefs: near, mapSvg: articleMap(d.unit!) }, (opt) => onChoose(d.id, opt), locate); // 고르면 같은 처리
+    openArticle({ decision: d, place: world.unit(d.unit!)?.fullName ?? '', dateText: dateLabel(sim.nation.turn), spread: spreadFor(sim.progress.player.homeUnits.includes(d.unit ?? '')), briefs: near, mapSvg: articleMap(d.unit!) }, (opt) => onChoose(d.id, opt), locate); // 고르면 같은 처리
   }
 
   // 기사용 작은 지도: 사건 시군구(먹칠) + 맞닿은 시군구(옅게), 실제 경계로
@@ -250,7 +252,7 @@ async function start() {
       { label: '조직력', value: `${player.organization}` }, // 조직력
       { label: '자금', value: `${player.funds.toLocaleString()}만` }, // 자금 (만 원)
       { label: '신념', value: `${player.belief}` }, // 신념 (G-35)
-    ], `${2026 + sim.nation.turn - 1}년 · ${sim.nation.turn}년차`, nextTurn); // 1턴 = 1년 (G-01 결정 전 임시)
+    ], dateLabel(sim.nation.turn), (() => { const g = gateOf(sim); return { label: g.label, hint: g.hint, ready: g.ready, year: g.kind === 'year' }; })(), nextTurn); // 1턴 = 1분기 (G-01) · 턴 관문 (G-57)
     // 왼쪽
     renderCharacter($('character'), player, mySupport(sim), (findStance(sim.stance)?.name ?? '') + (sim.stance2 ? ` + ${findStance(sim.stance2)?.name}` : '')); // 캐릭터 (주 + 보조 기조)
     renderDecision($('decision'), sim.decisions, (d) => spreadFor(player.homeUnits.includes(d.unit ?? '')), onChoose, (id) => openChronicle(sim.chronicle, id, locate), preview, (d) => openForecastTree(d, readingOf(sim.progress.aides))); // 결재 안건 (사건 → 대응) + 지도 미리보기 + 나비효과 나무
@@ -277,15 +279,29 @@ async function start() {
 
   // 다음 턴
   function nextTurn() {
+    const gate = gateOf(sim); // 턴 관문 (G-57: 턴은 벌어서 넘긴다)
+    if (!gate.ready) { toast(`결재 안건 ${gate.left}건이 남았습니다. 모두 처리해야 ${gate.kind === 'year' ? '한 해를 마칠' : '다음 분기로 넘어갈'} 수 있어요 (무대응도 결정입니다).`); focusPendingDecision(sim.decisions); refresh(); return; } // 잠김 → 남은 안건으로
     picking = null; // 위치 고르기 취소
     const before = sim.progress.complaints.length; // 민원 수 (새 민원 알림용)
     const msgs = endTurn(sim, ctx, random); // 한 턴 진행 (core)
     resetDecisionView(); // 결재 안건을 첫 번째부터
-    toast(...(msgs.length ? msgs : ['조용한 한 해가 지났다.'])); // 알림
+    toast(...(msgs.length ? msgs : ['조용한 분기가 지났다.'])); // 알림
     const added = sim.progress.complaints.length - before; // 새로 생긴 민원 수
     if (added > 0) noticeComplaints(`🔔 새 민원 ${added}건`); // 민원 알림
     autoSave(save()); // 매 턴 끝 자동 저장 (G-54)
     refresh(); // 화면 갱신
+    showYearReport(); // 4분기를 마쳤으면 연말 결산 (G-57)
+  }
+
+  // 연말 결산 창 (아직 안 본 성적표가 있으면)
+  function showYearReport() {
+    const r = sim.yearReport; // 가장 최근 성적표
+    if (!r || r.shown) return; // 없거나 이미 봄
+    r.shown = true; // 봤음 (세이브에도 남음)
+    const home = sim.progress.player.homeUnits; // 내 지역
+    const ids = new Set([...home, ...home.flatMap((u) => world.unitNeighbors(u))]); // 내 지역 + 이웃
+    const feats = world.units.features.filter((f) => ids.has(f.properties.id)); // 그릴 시군구
+    openYearReport(r, feats, home, () => openChronicle(sim.chronicle, null, locate), locate, () => refresh()); // 창 열기
   }
 
   // 의제 카드 내기 (턴당 1장, 내면 잠김)

@@ -12,6 +12,7 @@ import type { ChronicleEntry } from './chronicle';
 import type { TradeState } from './trade';
 import type { Effect } from './catalog';
 import type { RegionStats } from './regionstats';
+import type { YearStart, YearReport } from './yearend';
 
 // 결정 패널의 선택지 하나
 export interface DecisionOption {
@@ -38,6 +39,7 @@ export interface Decision {
   locked?: string; // 고른 대응 ID (고르면 잠김: 되돌리기 · 중복 클릭 없음, G-41 ③)
   severity?: number; // 크기 (안 고르고 넘기면 다음 턴에 +1 = 골든타임, G-41 ⑥)
   catalogId?: string; // 사건 틀 ID (E-01 등)
+  required?: boolean; // 연말 필수 과제 (예산 심의 표결 등, G-57)
 }
 
 // 숨은 씨앗 (지연된 청구서): 몇 턴 뒤 터지는 것. 플레이어에게 보이지 않음
@@ -88,6 +90,10 @@ export interface Sim {
   setup: SimSetup; // 시작 화면에서 고른 것 (세이브 슬롯 표시 · 다시 하기용)
   catalogDone?: string[]; // 대응을 고른 사건 틀 ID (이어지는 사건 E-43 · E-46 · E-50 조건, 옛 세이브에는 없음)
   lastShock?: number; // 마지막 전국 충격이 난 턴 (자주 나지 않게)
+  trust?: number; // 당 신임 0~100 (시작 50, 연말 결산으로 오르내림, G-57)
+  missStreak?: number; // 연간 목표 연속 미달 횟수 (2 이상 = 공천 위험)
+  yearStart?: YearStart; // 올해 1분기 시작 사진 (연말 비교용)
+  yearReport?: YearReport | null; // 가장 최근 연말 성적표
 }
 
 // 내 지역 기록: 턴마다 한 칸씩 (배열 끝 = 가장 최근)

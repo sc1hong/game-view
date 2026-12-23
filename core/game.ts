@@ -67,7 +67,7 @@ export function applyPolicy(
     }
     events.push(`「${policy.name}」 정책을 실행했다.`); // 기록 남기기
   } else {
-    events.push('특별한 결정 없이 한 해가 지났다.'); // 턴 넘기기 기록
+    events.push('특별한 결정 없이 한 분기가 지났다.'); // 턴 넘기기 기록
   }
 
   // 2) 외교 통합 정책이면 이웃 지역 통합 시도

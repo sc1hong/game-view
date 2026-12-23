@@ -13,6 +13,14 @@
 import type { EventTemplate } from './catalog';
 
 export const MORE_EVENTS: EventTemplate[] = [
+  // ── 정기 사건 (G-46 ① 달력 · G-57 연말 필수 과제) ──
+  { id: 'C-01', kind: '🏛', calendar: true, tags: [], title: '[연말 필수] 구 예산안 심의 표결 — 내년 살림을 정한다', desc: '구청이 낸 내년 예산안이 본회의에 올라왔다. 이 표결을 마쳐야 한 해를 마칠 수 있다. 기권(무대응)도 기록에 남는다.',
+    responses: [
+      { id: 'a', means: '구의회 발언', label: '원안 찬성', fx: { org: 2, press: 1 }, fits: ['fiscal'] },
+      { id: 'b', means: '조례 발의', label: '수정안: 우리 동네 사업 증액', fx: { support: 3, press: -1 }, fits: ['balance', 'welfare'], clashes: ['fiscal'], later: { text: '"구의원들 예산 나눠 먹기" 기사에 내 수정안이 실렸다.', support: -2, after: 3 } },
+      { id: 'c', means: '구의회 발언', label: '반대 (낭비 사업 지적)', fx: { support: 1, org: -3, press: 2 }, fits: ['fiscal'] },
+    ], none: { support: -2, press: -2 } },
+
   // ── 2장 국회의원 단계 (stage 2) ──
   { id: 'E-13', kind: '🏛', stage: 2, tags: [], title: 'AI 정부 법안: 연금 보험료 인상 · 지급 시기 조정', desc: '기금이 바닥난다는 경고 속에 정부가 보험료 인상안을 냈다. 노년층과 청년층의 셈법이 다르다.',
     responses: [

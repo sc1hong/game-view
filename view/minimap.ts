@@ -36,3 +36,30 @@ export function minimapSvg(target: Feature, around: Feature[], w = 300, h = 150)
     <path d="${path(target)}" fill="#2B2A27" stroke="#2B2A27" stroke-width="1.2"/>
   </svg>`; // 이웃(옅게) + 사건 시군구(먹칠)
 }
+
+// 여론 색 6단계 (지도 '여론' 모드와 같은 중립 먹 단색, view/map.ts RAMP_COLORS.opinion)
+const OPINION_STEPS: [number, string][] = [[66, '#4B463E'], [58, '#6E675C'], [50, '#938B7E'], [42, '#B8B1A5'], [35, '#D8D3CA'], [0, '#EFECE6']];
+// 여론 값 → 색
+export const opinionColor = (v: number) => OPINION_STEPS.find(([t]) => v >= t)![1];
+
+// 여러 시군구를 값으로 칠한 작은 지도 (연말 결산 1월 ↔ 12월 비교, V-54)
+// fill = 시군구 ID → 색, marks = 번호를 붙일 시군구 [ID, 번호], home = 금 테두리로 그릴 내 지역
+export function choroSvg(features: Feature[], fill: (id: string) => string, marks: [string, number][] = [], home: string[] = [], w = 420, h = 260): string {
+  const pts = features.flatMap((f) => rings(f.geometry).flat()); // 모든 점
+  if (!pts.length) return ''; // 그릴 게 없음
+  const lat0 = pts.reduce((a, p) => a + p[1], 0) / pts.length; // 평균 위도
+  const k = Math.cos((lat0 * Math.PI) / 180); // 경도 줄이는 비율
+  const xs = pts.map((p) => p[0] * k), ys = pts.map((p) => p[1]); // 투영
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); // 범위
+  const s = Math.min((w - 16) / (x1 - x0), (h - 16) / (y1 - y0)); // 배율 (여백 8px)
+  const P = (p: Position) => `${((p[0] * k - (x0 + x1) / 2) * s + w / 2).toFixed(1)},${(((y0 + y1) / 2 - p[1]) * s + h / 2).toFixed(1)}`; // 경위도 → 화면
+  const path = (f: Feature) => rings(f.geometry).map((r) => `M${r.map(P).join('L')}Z`).join(''); // 도형 → path
+  const id = (f: Feature) => String((f.properties as { id?: string } | null)?.id ?? ''); // 시군구 ID
+  const center = (f: Feature) => { const q = rings(f.geometry).flat(); const cx = q.reduce((a, p) => a + p[0], 0) / q.length, cy = q.reduce((a, p) => a + p[1], 0) / q.length; return P([cx, cy]).split(',').map(Number); }; // 대략 가운데
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+    <rect width="${w}" height="${h}" fill="#F7F5F0"/>
+    ${features.map((f) => `<path d="${path(f)}" fill="${fill(id(f))}" stroke="#FFFFFF" stroke-width="0.8"/>`).join('')}
+    ${features.filter((f) => home.includes(id(f))).map((f) => `<path d="${path(f)}" fill="none" stroke="#FFFFFF" stroke-width="6"/><path d="${path(f)}" fill="none" stroke="#B08A2E" stroke-width="2.6"/>`).join('')}
+    ${marks.map(([u, n]) => { const f = features.find((x) => id(x) === u); if (!f) return ''; const [cx, cy] = center(f); return `<circle cx="${cx}" cy="${cy}" r="10" fill="#2B2A27"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${n}</text>`; }).join('')}
+  </svg>`; // 칠한 시군구 + 내 지역 금 테두리 + 번호
+}

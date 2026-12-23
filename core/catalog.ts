@@ -49,6 +49,7 @@ export interface EventTemplate {
   foreign?: ForeignKind; // 지역 외신 (외신 ② 층): 내 지역 해외 민감도가 1 이상일 때만 등장
   after?: string; // 이 사건 틀을 먼저 겪어야 나옴 (예: E-43 공모 결과는 E-42 뒤)
   only?: boolean; // 태그가 맞는 곳(내 지역 · 이웃)에서만 등장
+  calendar?: boolean; // 정기 사건 (달력이 정한 때에만, 무작위로는 안 나옴) — 연말 필수 과제
 }
 
 // 구의원 단계 사건 12개

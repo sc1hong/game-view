@@ -40,7 +40,7 @@ function download(data: SaveData): void {
   const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }); // 파일 내용
   const a = document.createElement('a'); // 내려받기 링크
   a.href = URL.createObjectURL(blob); // 임시 주소
-  a.download = `정치지도-${data.sim.seed}-${data.sim.nation.turn}년차.json`; // 파일 이름
+  a.download = `정치지도-${data.sim.seed}-${data.sim.nation.turn}턴.json`; // 파일 이름
   a.click(); // 내려받기
   setTimeout(() => URL.revokeObjectURL(a.href), 1000); // 임시 주소 정리
 }

@@ -114,7 +114,7 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
   const a1 = sim.progress.aides[0]; // 측근 1
   const a2 = sim.progress.aides[1]; // 측근 2
   return {
-    id: entry.id, kind: 'issue', icon: t.kind, title, desc: badge + t.desc, unit, origin: entry.id, options, severity: 1, catalogId: t.id, // 안건
+    id: entry.id, kind: 'issue', icon: t.kind, title, desc: badge + t.desc, unit, origin: entry.id, options, severity: 1, catalogId: t.id, required: t.calendar || undefined, // 안건 (정기 사건 = 필수 과제)
     tips: [
       ...(a1 ? [{ who: `${a1.name} · ${a1.role}`, text: `「${t.responses[1]?.label ?? t.responses[0].label}」 쪽이 뒤탈이 적습니다.` }] : []), // 엇갈리는 조언 1
       ...(a2 ? [{ who: `${a2.name} · ${a2.role}`, text: `「${t.responses[0].label}」로 확실히 하시죠. 우리 표가 거기 있어요.` }] : []), // 엇갈리는 조언 2
@@ -126,6 +126,7 @@ function buildIssue(t: EventTemplate, sim: Sim, ctx: SimContext, random: () => n
 // 사건 틀이 이번 턴에 나올 수 있는 무게 (0 = 못 나옴)
 //   자리 · 앞 사건 조건 · 태그 조건 → 지역 외신은 민감도(0~3), 전국 충격은 드물게, 태그가 맞으면 2배
 function weightOf(t: EventTemplate, sim: Sim, ctx: SimContext): number {
+  if (t.calendar) return 0; // 정기 사건은 달력이 띄움 (spawnTemplate)
   if ((t.stage ?? 1) !== PLAYER_STAGE) return 0; // 지금 자리의 사건만
   if (t.after && !(sim.catalogDone ?? []).includes(t.after)) return 0; // 앞 사건을 먼저 겪어야 함
   const tagFit = t.tags.length > 0 && nearUnits(sim, ctx).some((u) => t.tags.some((tag) => ctx.tagsOf(u).includes(tag))); // 근처에 맞는 태그가 있나
@@ -165,6 +166,15 @@ export function spawnIssues(sim: Sim, ctx: SimContext, random: () => number, cou
     out.push(`${d.icon} ${d.title}`); // 알림
   }
   return out; // 알림
+}
+
+// 정해진 사건 틀 하나 띄우기 (달력 정기 사건용, 이미 떠 있으면 무시). 반환: 알림
+export function spawnTemplate(sim: Sim, ctx: SimContext, random: () => number, id: string): string[] {
+  const t = CATALOG.find((x) => x.id === id); // 사건 틀
+  if (!t || sim.decisions.some((d) => d.catalogId === id)) return []; // 없거나 이미 있음
+  const d = buildIssue(t, sim, ctx, random); // 안건 만들기
+  sim.decisions.unshift(d); // 맨 앞에 (필수 과제)
+  return [`${d.icon} ${d.title}`]; // 알림
 }
 
 // 대응 고르기 (잠김). 반환: 바로 띄울 짧은 알림 (자세한 결과는 다음 턴 아침 신문)

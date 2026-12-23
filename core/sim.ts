@@ -17,7 +17,9 @@ import { record } from './chronicle';
 import { sparkProtests, rollIncidents, resolveEventDecision, triggerSeeds, makeNews } from './events';
 import { startSiting, resolveSiting, completeFacility, accumulateNeeds, NEED_LABELS } from './facilities';
 import { initTrade, stepTrade } from './trade';
-import { spawnIssues, resolveIssue, carryOverIssues } from './issues';
+import { spawnIssues, resolveIssue, carryOverIssues, spawnTemplate } from './issues';
+import { isYearEnd, quarterOf, yearOf } from './calendar';
+import { startYear, closeYear } from './yearend';
 import { findAgenda, findOrigin, findStance, STANCES } from './stances';
 import { initRegionStats, stepRegionStats } from './regionstats';
 import { mulberry32, newSeed } from './rng';
@@ -113,6 +115,7 @@ export function createSim(ctx: SimContext, setup: SimSetup, seed: number = newSe
   spawnIssues(sim, ctx, random, 2); // 첫 턴 사건 2개
   for (let i = 0; i < HAND_MAX; i++) drawCard(sim, random); // 손패 3장
   recordTrack(sim, ctx, random); // 첫 기록
+  startYear(sim, ctx); // 1년차 1월 사진 (연말 비교용, G-57)
   return sim; // 시작 상태 반환
 }
 
@@ -222,6 +225,7 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
   msgs.push(...rollIncidents(sim, ctx, random)); // 사고 · 공기 단축 제안
   msgs.push(...stepTrade(sim, ctx, random)); // 세계 무역
   msgs.push(...accumulateNeeds(sim, ctx)); // 시설 수요 · 대란
+  if (quarterOf(sim.nation.turn) === 4) msgs.push(...spawnTemplate(sim, ctx, random, 'C-01')); // 4분기: 연말 필수 과제 (구 예산안 심의, G-57)
   const want = 1 + Math.floor(random() * 3); // 이번 턴 사건 1~3개 (G-41 ①)
   msgs.push(...spawnIssues(sim, ctx, random, Math.max(sim.decisions.length ? 0 : 1, want - sim.decisions.length))); // 이미 떠 있는 안건만큼 빼고 새 사건
 
@@ -250,5 +254,11 @@ export function endTurn(sim: Sim, ctx: SimContext, random: () => number): string
   drawCard(sim, random); // 1장 보충
   recordTrack(sim, ctx, random, adv.finished.filter((p) => sim.progress.player.homeUnits.includes(p.unit)).length); // 내 지역 기록 한 칸 (이 지역 완공 수 반영)
   sim.sitedFacilities = []; // 시설 배치 기록 비우기
+  // 6) 연말 결산 (방금 끝난 턴이 4분기였으면, G-57)
+  if (isYearEnd(turn)) {
+    const r = closeYear(sim, ctx, turn); // 성적표 · 보상 · 대가
+    msgs.unshift(`📋 ${r.year}년차 결산 — ${r.goal.met ? '목표 달성' : '목표 미달'}${r.risk ? ' · 공천 위험' : ''} · ${yearOf(sim.nation.turn)}년차 시작`); // 알림
+    startYear(sim, ctx); // 새해 1월 사진
+  }
   return msgs; // 알림 반환
 }

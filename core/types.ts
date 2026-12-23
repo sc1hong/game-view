@@ -26,7 +26,7 @@ export interface LocalHidden {
 
 // 게임 전체 상태
 export interface GameState {
-  turn: number; // 현재 턴 (1턴 = 1년)
+  turn: number; // 현재 턴 (1턴 = 1분기, G-01 · G-57)
   name: string; // 나라 이름 (화면 제목용, 예: 대한민국)
   capital: string; // 수도 지역 ID (수도는 분리 독립하지 않음)
   owned: string[]; // 내가 가진 지역 ID 목록

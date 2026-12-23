@@ -2,7 +2,7 @@
 // core/chronicle.ts
 // 연대기 (되짚기): 모든 결정 · 사건을 기록하고, 사건마다 "원인이 된 기록"을 연결해 둔다
 // → 터진 뒤에 "이 사건의 씨앗: 7턴 전 ○○ 결정 → 4턴 전 △△ → 지금"을 보여줄 수 있게 (설계 원칙 8)
-// ID 체계 (G-54): 종류 접두어 - 턴 - 그 턴 순번  예) EV-T07-02 (7년차 두 번째 사건), D-T07-01 (결정)
+// ID 체계 (G-54): 종류 접두어 - 턴 - 그 턴 순번  예) EV-T07-02 (7번째 턴 = 2년차 3분기의 두 번째 사건), D-T07-01 (결정)
 //   목록만 보고 다음 번호를 정하므로 저장 → 불러오기 뒤에도 ID가 겹치지 않는다
 // ─────────────────────────────────────────────
 
@@ -15,7 +15,7 @@ const PREFIX: Record<EntryKind, string> = { event: 'EV', decision: 'D', policy: 
 // 연대기 기록 하나
 export interface ChronicleEntry {
   id: string; // 기록 ID (예: EV-T07-02)
-  turn: number; // 몇 년차에 일어났는지
+  turn: number; // 몇 번째 턴에 일어났는지 (1턴 = 1분기, 화면에는 calendar.ts shortLabel)
   kind: EntryKind; // 종류
   text: string; // 내용
   unit?: string; // 관련 시군구 코드 (있으면 지도 이동 가능)

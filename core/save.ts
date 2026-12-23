@@ -7,6 +7,7 @@
 
 // 필요한 타입 가져오기
 import type { Sim } from './sim-types';
+import { shortLabel } from './calendar';
 
 // 저장 형식 버전 (Sim 모양이 바뀌면 올리고, 옛 버전 불러오기 규칙을 여기에 추가)
 export const SAVE_VERSION = 1;
@@ -16,7 +17,7 @@ export interface SaveData {
   version: number; // 저장 형식 버전
   savedAt: string; // 저장 시각 (ISO 문자열)
   playerId: string; // 익명 플레이어 ID (개인정보 없음)
-  label: string; // 슬롯에 보일 요약 (예: 서울특별시 종로구 · 3년차)
+  label: string; // 슬롯에 보일 요약 (예: 서울특별시 종로구 · 1년차 3분기)
   sim: Sim; // 시뮬레이션 전체
 }
 
@@ -26,7 +27,7 @@ export function makeSave(sim: Sim, playerId: string, place: string): SaveData {
     version: SAVE_VERSION, // 버전
     savedAt: new Date().toISOString(), // 지금 시각
     playerId, // 익명 ID
-    label: `${place} · ${sim.nation.turn}년차 · 시드 ${sim.seed}`, // 요약
+    label: `${place} · ${shortLabel(sim.nation.turn)} · 시드 ${sim.seed}`, // 요약
     sim: structuredClone(sim), // 상태 복사
   };
 }

@@ -11,6 +11,7 @@ import { traceBack } from '../core/chronicle';
 import type { NewsItem, Decision } from '../core/sim-types';
 import { fxChips } from './chips';
 import { openActualTree } from './tree';
+import { shortLabel } from '../core/calendar';
 
 // 창 껍데기 열기 (title = 제목, body = 내용 HTML) → 내용 상자 반환
 function openModal(title: string, body: string): HTMLElement {
@@ -34,7 +35,7 @@ export function openChronicle(list: ChronicleEntry[], focusId: string | null, on
     const chain = new Set(focus ? traceBack(list, focus).map((e) => e.id) : []); // 강조할 연결 (씨앗 → 지금)
     const rows = [...list].reverse().map((e) => `
       <li class="chr ${e.big ? 'big' : ''} ${chain.has(e.id) ? 'chain' : ''} ${e.id === focus ? 'focus' : ''}" data-id="${e.id}">
-        <span class="chr-turn">${e.turn}년차</span>
+        <span class="chr-turn">${shortLabel(e.turn)}</span>
         <span class="chr-kind k-${e.kind}">${KIND_LABEL[e.kind]}</span>
         <span class="chr-text">${e.text}</span>
         ${e.unit ? `<button class="chr-go" data-unit="${e.unit}" title="지도에서 보기">📍</button>` : ''}
@@ -101,9 +102,9 @@ const SCENE_BIG = `<svg viewBox="0 0 330 200"><rect width="330" height="200" fil
 export function openNews(turn: number, news: NewsItem[], onLocate: (unit: string) => void): void {
   const big = news.filter((n) => !n.small); // 큰 기사
   const small = news.filter((n) => n.small); // 작은 기사 (전조)
-  const body = openModal(`📰 ${turn}년차 신문`, `
+  const body = openModal(`📰 ${shortLabel(turn)} 신문`, `
     <div class="paper">
-      ${big.length ? big.map((n, i) => `<h3 class="${i === 0 ? 'lead' : ''} serif">${n.headline}</h3>`).join('') : '<h3 class="serif">조용한 한 해</h3>'}
+      ${big.length ? big.map((n, i) => `<h3 class="${i === 0 ? 'lead' : ''} serif">${n.headline}</h3>`).join('') : '<h3 class="serif">조용한 분기</h3>'}
       <div class="paper-small"><b>단신</b>${small.length ? small.map((n) => `<p class="${n.unit ? 'locatable' : ''}" ${n.unit ? `data-unit="${n.unit}"` : ''}>· ${n.headline}</p>`).join('') : '<p>· 특이사항 없음</p>'}</div>
     </div>`); // 큰 기사 + 하단 단신
   body.querySelectorAll<HTMLElement>('[data-unit]').forEach((p) => p.addEventListener('click', () => { document.querySelector('.modal-back')?.remove(); onLocate(p.dataset.unit!); })); // 단신 누르면 지도 이동

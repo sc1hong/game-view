@@ -13,6 +13,7 @@ import type { ChronicleEntry } from '../core/chronicle';
 import { traceBack } from '../core/chronicle';
 import { buildForecast } from '../core/forecast';
 import type { Reading } from '../core/forecast';
+import { shortLabel } from '../core/calendar';
 
 // 전면 창 열기 (머리 = 먹 띠). 반환: 내용 상자
 function openTreeModal(title: string, sub: string, body: string): HTMLElement {
@@ -80,6 +81,6 @@ export function openForecastTree(d: Decision, reading: Reading): void {
 // ② 실제로 간 길: 연대기 기록 하나의 원인 고리를 씨앗부터 세로 나무로
 export function openActualTree(list: ChronicleEntry[], focusId: string): void {
   const chain = traceBack(list, focusId); // 씨앗 → 지금 (시간순)
-  const nodes = chain.map((e, i) => `${i ? '<div class="edge v"></div>' : ''}<div class="node actual ${e.id === focusId ? 'focus' : ''} ${e.big ? 'big' : ''}"><small>${e.turn}년차</small>${e.text}</div>`).join(''); // 위에서 아래로
+  const nodes = chain.map((e, i) => `${i ? '<div class="edge v"></div>' : ''}<div class="node actual ${e.id === focusId ? 'focus' : ''} ${e.big ? 'big' : ''}"><small>${shortLabel(e.turn)}</small>${e.text}</div>`).join(''); // 위에서 아래로
   openTreeModal('실제로 간 길', '위가 씨앗, 아래가 지금 · 예상한 길과 비교해 보세요', `<div class="tree-v">${nodes || '<p class="muted">이어진 기록이 없습니다.</p>'}</div>`); // 세로 고리
 }
