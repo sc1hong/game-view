@@ -1,0 +1,102 @@
+#app[hidden], .mode-screen[hidden] {
+  display: none;
+}
+
+.mode-screen {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: #f1eee6;
+  color: #24291f;
+  font: 16px/1.6 'Noto Sans KR', sans-serif;
+}
+
+.mode-screen * {
+  box-sizing: border-box;
+}
+
+.mode-picker, .national-dashboard {
+  width: min(100% - 2rem, 68rem);
+  margin: 0 auto;
+  padding: clamp(2rem, 7vw, 5rem) 0;
+}
+
+.mode-picker {
+  max-width: 49rem;
+}
+
+.mode-screen h1 {
+  margin: 0 0 1rem;
+  font: 700 clamp(1.75rem, 4vw, 3rem)/1.25 'Noto Serif KR', serif;
+}
+
+.mode-screen p {
+  margin: 0 0 1rem;
+  color: #50594b;
+}
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.85rem;
+  margin: 0;
+}
+
+.mode-screen button, .national-metric {
+  border: 1px solid #b8b9aa;
+  border-radius: 0.65rem;
+  background: #fffdf6;
+  padding: 1rem 1.2rem;
+}
+
+.mode-screen button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mode-screen button:hover {
+  border-color: #3d593d;
+  background: #e4ebdf;
+}
+
+.mode-screen button:focus-visible {
+  outline: 3px solid #3d593d;
+  outline-offset: 3px;
+}
+
+.mode-grid button strong, .mode-grid button span, .national-metric small {
+  display: block;
+}
+
+.mode-grid button strong, .national-metric strong {
+  font-size: 1.28rem;
+}
+
+.mode-grid button span, .national-metric small {
+  color: #50594b;
+}
+
+.mode-screen .mode-status {
+  margin-top: 1rem;
+}
+
+.national-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #b8b9aa;
+}
+
+.national-section h3 {
+  margin: 1.5rem 0 0.55rem;
+}
+
+.national-metric dd {
+  margin: 0.25rem 0 0;
+}
