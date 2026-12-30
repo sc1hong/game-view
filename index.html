@@ -15,7 +15,7 @@
   </head>
   <body>
     <!-- 화면 전체를 감싸는 격자 -->
-    <div id="app">
+    <div id="app" hidden>
       <!-- 맨 왼쪽: 세로 아이콘 메뉴 띠 (view/menu.ts가 채움) -->
       <nav id="menu"></nav>
       <!-- 위: 지표 · 날짜 · 다음 턴 버튼 (view/topbar.ts가 채움) -->
@@ -55,6 +55,6 @@
       <aside id="right"></aside>
     </div>
     <!-- 프로그램 시작 파일 불러오기 -->
-    <script type="module" src="/view/main.ts"></script>
+    <script type="module" src="/view/modes.ts"></script>
   </body>
 </html>
