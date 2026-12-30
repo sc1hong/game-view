@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부품 시트 C안</title>
+<!-- 대체 글꼴: Noto Serif KR / Noto Sans KR (무료) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;700;900&display=swap" rel="stylesheet">
+<style>
+/* ===== 웹폰트 (2-main-c.html과 같음) ===== */
+@font-face { font-family: 'ChosunSm'; src: url('fonts/ChosunSm.woff2') format('woff2'), url('fonts/ChosunSm.woff') format('woff'); font-display: swap; }
+@font-face { font-family: 'Paperlogy'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-4Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Paperlogy'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-7Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+/* ===== 토큰 (2-main-c.html과 같은 이름 · 값) ===== */
+:root {
+  --hanji: #F4EFE6; --hanji-2: #EAE2D3; --paper: #FBF8F2; --line: #E3DED4;
+  --meok: #2B2A27; --meok-2: #6B665D; --meok-3: #9A948A;
+  --inju: #C8402F; --inju-soft: #FBEDEA; --ssok: #2F4A6D; --celadon: #5E9C8F; --gold: #C9962B; --gold-text: #9E7314;
+  --frame: #262521; --frame-2: #34322D; --frame-line: #4A4740; --on-frame: #EDE7DB; --on-frame-2: #A9A296;
+  --map-bg: #ECE8E0; --map-land: #F7F5F0;
+  --f-head: 'ChosunSm', 'Noto Serif KR', serif; --f-body: 'Paperlogy', 'Noto Sans KR', sans-serif;
+  --fs: 15px; --fs-s: 13px; --radius: 12px; --radius-s: 8px; --shadow: 0 2px 6px rgba(20,18,15,.14);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--map-bg); color: var(--meok); font-family: var(--f-body); font-size: var(--fs); }
+button { font: inherit; color: inherit; }
+
+/* ===== 시트 틀 (부품 바깥) ===== */
+.sheet { max-width: 1320px; margin: 0 auto; padding: 0 16px 80px; }
+.sheet-head { background: var(--frame); color: var(--on-frame); padding: 22px 28px; margin: 0 -16px 28px; }
+.sheet-head h1 { margin: 0; font: 900 28px var(--f-head); letter-spacing: 2px; }
+.sheet-head p { margin: 6px 0 0; color: var(--on-frame-2); font-size: 14px; line-height: 1.6; }
+.group { background: var(--paper); border: 1px solid #CFC7B8; border-radius: var(--radius); margin-bottom: 20px; overflow: hidden; }
+.group > h2 { margin: 0; background: var(--frame); color: var(--on-frame); font: 700 16px var(--f-head); padding: 10px 18px; display: flex; gap: 12px; align-items: baseline; }
+.group > h2 small { font: 400 12.5px var(--f-body); color: var(--on-frame-2); }
+.row { display: flex; flex-wrap: wrap; gap: 28px 32px; padding: 22px 22px 18px; align-items: flex-end; }
+.row + .row { border-top: 1px dashed #DDD6C9; }
+.spec { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.spec > .cap { font-size: 12px; color: var(--meok-3); }          /* 상태 이름 */
+.spec > .cap b { color: var(--meok-2); }
+.dark { background: var(--frame); padding: 14px; border-radius: 8px; }
+.note { font-size: 13px; color: var(--meok-2); padding: 0 22px 16px; line-height: 1.6; }
+.note code { background: var(--hanji-2); padding: 0 5px; border-radius: 3px; font-size: 12px; }
+@media (max-width: 700px) { .row { gap: 20px; padding: 16px; } }
+
+/* ================================================================
+   1. 버튼
+   ================================================================ */
+.btn { display: inline-flex; align-items: center; gap: 8px; background: #FFFEFB; border: 1px solid #DCD6CA; border-radius: var(--radius-s); padding: 9px 18px; cursor: pointer; transition: border-color .15s, background .15s; }
+.btn:hover, .btn.is-hover { border-color: var(--meok); }                 /* 마우스 올림 */
+.btn:active, .btn.is-press { background: #F2EEE6; transform: translateY(1px); border-color: var(--meok); }   /* 눌림 */
+.btn:disabled { color: var(--meok-3); background: #F3F0EA; border-color: #E6E0D5; cursor: not-allowed; }   /* 비활성 */
+.btn-dark { background: var(--meok); color: #fff; border-color: var(--meok); }   /* 밝은 바탕 위 주 버튼 */
+.btn-dark:hover, .btn-dark.is-hover { background: #45433E; }
+.btn-next { display: inline-flex; align-items: center; gap: 8px; background: var(--on-frame); color: var(--meok); border: 0; border-radius: var(--radius-s); padding: 10px 22px; font-weight: 700; cursor: pointer; }   /* 강조: 먹 띠 위 다음 턴 */
+.btn-next:hover, .btn-next.is-hover { background: #fff; }
+.btn-next:active, .btn-next.is-press { transform: translateY(1px); background: #DCD5C8; }
+.btn-next:disabled { background: var(--frame-2); color: var(--on-frame-2); cursor: not-allowed; }
+
+/* 선택지 버튼 (결정 패널 · 기사) */
+.choice { position: relative; width: 330px; text-align: left; background: #FFFEFB; border: 1px solid #DCD6CA; border-radius: var(--radius-s); padding: 10px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.choice .no { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--hanji-2); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.choice .txt { flex: 1; min-width: 0; }
+.choice .txt > b { display: block; font-weight: 700; }
+.choice:hover, .choice.is-hover { border-color: var(--meok); }
+.choice.picked { border-color: var(--meok); }
+.choice.locked { opacity: .45; pointer-events: none; }
+
+/* ================================================================
+   2. 효과 칩 (V-41 숫자 · V-43 예상 범위)
+   ================================================================ */
+.fx { display: flex; gap: 6px; flex-wrap: wrap; row-gap: 9px; margin-top: 4px; }
+.fx span { white-space: nowrap; font-size: 12px; padding: 1px 6px; border-radius: 4px; background: #EEEAE2; color: var(--meok-2); }
+.fx span b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.fx span.g { color: var(--meok); background: none; box-shadow: inset 0 0 0 1px #BDB5A6; }   /* 얻는 것: 테두리 + 굵은 숫자 */
+.fx span.c b { font-weight: 500; }                                                       /* 대가: 채움 + 보통 굵기 */
+.fx span.r { position: relative; }
+.fx span small { font-size: 11px; color: var(--meok-3); margin-left: 3px; font-weight: 400; }
+.fx span.unk { background: none; color: var(--meok-3); box-shadow: inset 0 0 0 1px #D6CFC2; }   /* 오차가 너무 큼 */
+.fx span.unk b { color: var(--meok-2); }
+.est { display: none; font-style: normal; font-size: 10px; margin-right: 3px; padding: 0 3px; border-radius: 3px; background: var(--hanji-2); color: var(--meok-2); }
+.show-est .est { display: inline; }                                                      /* '예상' 표시 켬 */
+.err { position: absolute; left: 5px; right: 5px; bottom: -6px; height: 3px; background: var(--hanji-2); border-radius: 2px; }
+.err u { position: absolute; top: 0; bottom: 0; background: var(--meok-3); border-radius: 2px; }
+.err u.far { background: none; border-top: 3px dotted var(--meok-3); }
+.err i { position: absolute; top: -2px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--meok); }
+.big .fx span { font-size: 15px; padding: 3px 9px; }                                     /* 시트에서 크게 보기 */
+.big .err { bottom: -8px; height: 4px; }
+
+/* ================================================================
+   3. 진행 막대
+   ================================================================ */
+.bar { width: 240px; height: 6px; background: var(--hanji-2); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 3px; }
+.bar.gold i { background: var(--gold); } .bar.ssok i { background: var(--ssok); } .bar.meok i { background: var(--meok); }
+.bar-row { width: 240px; display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+.bar-row span:last-child { color: var(--meok-2); font-size: 12px; }
+
+/* ================================================================
+   4. 접이식 목록 머리
+   ================================================================ */
+.secbox { width: 320px; background: var(--paper); border: 1px solid #CFC7B8; border-radius: 10px; overflow: hidden; }
+.sec-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 13px 16px; background: none; border: 0; text-align: left; font: 700 16px var(--f-head); cursor: pointer; }
+.sec-head:hover, .sec-head.is-hover { background: #F3EFE7; }
+.sec-head .caret { width: 12px; color: var(--meok-3); font: 10px var(--f-body); }
+.sec-head.open .caret { transform: rotate(90deg); }
+.sec-head .count { margin-left: auto; font: 700 12px var(--f-body); min-width: 22px; padding: 2px 7px; border-radius: 10px; background: var(--hanji-2); text-align: center; }
+.sec-head .count.new { background: var(--meok); color: #fff; }
+.panel-top { background: var(--frame); color: var(--on-frame); font: 700 16px var(--f-head); padding: 11px 16px; letter-spacing: 2px; }   /* 패널 머리 띠 */
+
+/* ================================================================
+   5. 이름 카드 · 말풍선
+   ================================================================ */
+.me { width: 380px; background: var(--paper); border: 1px solid #CFC7B8; border-top: 4px solid var(--frame); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; display: flex; gap: 14px; }
+.portrait { width: 84px; height: 96px; flex: none; border-radius: var(--radius-s); overflow: hidden; }
+.who { flex: 1; display: flex; flex-direction: column; }
+.who .name { font: 700 23px var(--f-head); }
+.who .seat { font-size: 13px; color: var(--meok-2); margin-top: 3px; }
+.ladder { display: flex; align-items: center; gap: 4px; margin: 8px 0 auto; font-size: 12px; color: var(--meok-3); }
+.ladder i { width: 7px; height: 7px; border-radius: 50%; background: var(--hanji-2); }
+.ladder i.now { background: var(--gold); box-shadow: 0 0 0 3px rgba(201,150,43,.22); }
+.ladder em { font-style: normal; margin-left: 4px; }
+.who .bar-label { display: flex; justify-content: space-between; font-size: 13px; margin: 8px 0 5px; }
+.who .bar-label b { color: var(--gold-text); }
+.who .bar { width: auto; }
+.aide-card { width: 260px; display: flex; gap: 10px; align-items: center; background: var(--paper); border: 1px solid #CFC7B8; border-radius: 10px; padding: 10px 12px; }   /* 측근 카드 */
+.aide-card .face { width: 40px; height: 40px; flex: none; }
+.aide-card b { display: block; font: 700 15px var(--f-head); }
+.aide-card span { font-size: 12px; color: var(--meok-2); }
+.aide-card .loyal { margin-left: auto; font-size: 12px; letter-spacing: 1px; color: var(--meok); }
+.aide { display: flex; gap: 10px; align-items: flex-start; width: 340px; }
+.aide .face { width: 36px; height: 36px; flex: none; }
+.bubble { position: relative; background: var(--hanji); border-radius: 4px 12px 12px 12px; padding: 9px 12px; font-size: 13px; line-height: 1.55; }
+.bubble b { display: block; font-size: 12px; color: var(--meok-2); margin-bottom: 1px; }
+
+/* ================================================================
+   6. 인주 도장 · 지도 표시
+   ================================================================ */
+.stamp { position: relative; width: 54px; height: 54px; border: 3px solid var(--inju); color: var(--inju); border-radius: 50%; display: grid; place-items: center; font: 900 15px var(--f-head); transform: rotate(-12deg); opacity: .88; background: rgba(255,255,255,.6); }
+.stamp::after { content: ''; position: absolute; inset: 3px; border: 1px solid var(--inju); border-radius: 50%; opacity: .6; }
+.stamp.play { animation: stamp .28s cubic-bezier(.3,1.6,.6,1); }
+@keyframes stamp { from { transform: rotate(-12deg) scale(1.8); opacity: 0; } }
+.age { font: 700 11px var(--f-body); color: var(--meok-2); border: 1.5px solid var(--meok-2); border-radius: 3px; padding: 0 5px; transform: rotate(8deg); background: rgba(255,255,255,.4); }   /* 날짜 도장 (먹) */
+.logo { width: 32px; height: 32px; border: 2px solid var(--on-frame); color: var(--on-frame); border-radius: 6px; display: grid; place-items: center; font: 900 17px var(--f-head); transform: rotate(-4deg); }   /* 로고 도장 (먹 띠 위) */
+.mapbox { background: var(--map-land); border: 1px solid #CFC7B8; border-radius: 8px; }
+
+/* ================================================================
+   7. 지도 모드 · 메뉴 띠
+   ================================================================ */
+.modes { display: inline-flex; background: var(--frame); border: 1px solid #000; border-radius: 10px; padding: 4px; box-shadow: var(--shadow); }
+.modes.col { flex-direction: column; }
+.modes button { display: flex; align-items: center; gap: 6px; background: none; border: 0; border-radius: 7px; padding: 8px 14px; color: var(--on-frame-2); cursor: pointer; }
+.modes button svg, .rail a svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.modes button:hover, .modes button.is-hover { background: var(--frame-2); color: var(--on-frame); }
+.modes button.on { background: var(--on-frame); color: var(--meok); }
+.modes.icon button { font-size: 0; gap: 0; padding: 9px; }
+.rail { display: inline-flex; gap: 10px; background: var(--frame); padding: 10px 14px; border-radius: 8px; }
+.rail a { position: relative; width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; color: var(--on-frame-2); }
+.rail a svg { width: 22px; height: 22px; stroke-width: 1.6; }
+.rail a.is-hover { background: var(--frame-2); color: var(--on-frame); }
+.rail a.on { background: var(--frame-2); color: #fff; }
+.rail a.on::before { content: ''; position: absolute; left: -7px; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--gold); }
+.rail a .dot { position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--on-frame); border: 2px solid var(--frame); }
+.rail a .num { position: absolute; right: 1px; top: 1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--on-frame); color: var(--meok); font: 700 10.5px/17px var(--f-body); text-align: center; border: 2px solid var(--frame); box-sizing: content-box; }
+.rail a .num.inju { background: var(--inju); color: #fff; }
+.tip { font-size: 13px; padding: 6px 10px; background: var(--on-frame); color: var(--meok); border-radius: 6px; }
+.crumb { display: inline-block; background: var(--frame); color: var(--on-frame-2); border-radius: 20px; padding: 6px 14px; font-size: 13px; }
+.crumb b { color: var(--on-frame); }
+.crumb .sep { margin: 0 6px; }
+.pv-note { display: inline-block; background: var(--paper); border: 1px solid var(--meok); border-radius: 20px; padding: 6px 14px; font-size: 13px; }
+
+/* ================================================================
+   8. 알림
+   ================================================================ */
+.toast { width: 300px; display: flex; gap: 10px; align-items: flex-start; background: var(--paper); border: 1px solid #CFC7B8; border-left: 4px solid var(--inju); border-radius: 10px; padding: 12px 14px; box-shadow: 0 6px 18px rgba(20,18,15,.2); font-size: 13px; line-height: 1.5; color: var(--meok-2); }
+.toast b { display: block; color: var(--meok); font-size: 15px; }
+.toast .d, .minwon .d { width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--inju-soft); color: var(--inju); display: grid; place-items: center; font-weight: 700; }
+.minwon { width: 340px; display: flex; align-items: center; gap: 12px; background: var(--paper); border: 1px solid #CFC7B8; border-left: 4px solid var(--frame); border-radius: var(--radius); padding: 16px; font-size: 13px; color: var(--meok-2); line-height: 1.5; }
+.minwon .d { width: 42px; height: 42px; font-size: 17px; }
+.minwon b { color: var(--meok); font-size: 15px; }
+
+/* ================================================================
+   9. 의제 카드 (최대 3장 · 턴당 1장) — 새 / 보통 / 묵음 / 잠김 / 제출
+   ================================================================ */
+.card { position: relative; width: 148px; height: 216px; background: #FBF8F2; border: 1px solid #BDB5A6; border-radius: 10px; box-shadow: 0 3px 10px rgba(20,18,15,.22); overflow: hidden; }
+.card .ct { background: var(--frame); color: var(--on-frame-2); font-size: 12px; padding: 6px 10px; display: flex; justify-content: space-between; }
+.card .ct b { color: var(--on-frame); }
+.card .ct .tag-new { color: var(--frame); background: var(--on-frame); font-weight: 700; padding: 0 6px; border-radius: 3px; }
+.card .art { height: 64px; display: grid; place-items: center; border-bottom: 1px solid #E3DED4; background: #F1EDE4; }
+.card .art svg { width: 40px; height: 40px; fill: none; stroke: var(--meok); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.card .cn { font: 700 16px var(--f-head); padding: 9px 10px 4px; line-height: 1.3; }
+.card .cd { font-size: 12px; color: var(--meok-2); padding: 0 10px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;   /* 설명은 2줄까지 (칩과 안 겹치게) */ }
+.card .cc { position: absolute; left: 10px; right: 10px; bottom: 9px; display: flex; flex-wrap: wrap; gap: 4px; row-gap: 8px; }
+.card .cc span { white-space: nowrap; font-size: 12px; padding: 1px 6px; border-radius: 4px; background: #EEEAE2; color: var(--meok-2); }
+.card .cc span.g { background: none; color: var(--meok); font-weight: 700; box-shadow: inset 0 0 0 1px #BDB5A6; position: relative; }
+.card .cc s { color: var(--meok-3); font-weight: 400; margin-right: 2px; }
+.card .cc .down { color: var(--meok-2); font-size: 11px; margin-left: 1px; box-shadow: none; padding: 0; }
+.card .err { bottom: -5px; }
+.card.fresh { background: #FFFFFF; }                                     /* 새: 흰 종이 */
+.card.aged { background: #EFE4C8; }                                      /* 묵음: 누렇게 바램 */
+.card.aged .art { background: #E6D8B6; }
+.card.aged::after { content: ''; position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; background: linear-gradient(135deg, #EFE4C8 50%, #D9C9A2 50%); box-shadow: -1px -1px 2px rgba(0,0,0,.12); }
+.card .age { position: absolute; right: 8px; top: 34px; }
+.card.locked { filter: grayscale(1); opacity: .45; }                     /* 잠김: 다른 카드를 냄 */
+.card.played { box-shadow: 0 10px 24px rgba(20,18,15,.3); }
+.card .stamp { position: absolute; right: 10px; top: 62px; width: 50px; height: 50px; font-size: 14px; }
+.card.lift { transform: translateY(-10px) scale(1.04); box-shadow: 0 10px 24px rgba(20,18,15,.3); }
+.card.off { filter: grayscale(1); opacity: .7; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header class="sheet-head">
+    <h1>부품 시트 · C안 + 먹색 틀</h1>
+    <p>메인 화면(2-main-c.html)에 쓰는 UI 조각을 상태별로 모았습니다. 클래스 이름 · CSS 변수가 메인 화면과 같아서 그대로 옮길 수 있습니다.<br>
+    마우스를 올리거나 눌러 보세요. 'is-hover · is-press'는 시트에서 상태를 고정해서 보여 주기 위한 클래스입니다.</p>
+  </header>
+
+  <!-- 1. 버튼 -->
+  <section class="group">
+    <h2>1. 버튼 <small>.btn · .btn-dark · .btn-next(먹 띠 위 강조)</small></h2>
+    <div class="row">
+      <div class="spec"><button class="btn">자세히 보기</button><span class="cap"><b>기본</b></span></div>
+      <div class="spec"><button class="btn is-hover">자세히 보기</button><span class="cap"><b>마우스 올림</b> · 테두리 먹</span></div>
+      <div class="spec"><button class="btn is-press">자세히 보기</button><span class="cap"><b>눌림</b> · 1px 내려감</span></div>
+      <div class="spec"><button class="btn" disabled>자세히 보기</button><span class="cap"><b>비활성</b></span></div>
+      <div class="spec"><button class="btn btn-dark">확인</button><span class="cap"><b>주 버튼</b> · 밝은 바탕 위</span></div>
+    </div>
+    <div class="row">
+      <div class="spec dark"><button class="btn-next">다음 턴 <span>▶</span></button></div>
+      <div class="spec dark"><button class="btn-next is-hover">다음 턴 <span>▶</span></button></div>
+      <div class="spec dark"><button class="btn-next is-press">다음 턴 <span>▶</span></button></div>
+      <div class="spec dark"><button class="btn-next" disabled>결정 대기 중</button></div>
+    </div>
+    <div class="note">강조 버튼(다음 턴)은 주홍이 아니라 <b>먹 띠 위의 밝은 버튼</b>입니다. 주홍은 도장 · 민원 · 현수막 강조 3곳만 씁니다. 결정할 안건이 남아 있으면 '결정 대기 중'으로 잠깁니다.</div>
+    <div class="row">
+      <div class="spec"><button class="choice"><span class="no">1</span><span class="txt"><b>공영주차장을 짓는다</b><span class="fx"><span class="g r"><em class="est">예상</em>지지 <b>+3</b><small>(+2~+4)</small><i class="err"><u style="left:70%;width:20%"></u><i style="left:80%"></i></i></span><span class="c">자금 <b>−800만</b></span><span class="c">기간 <b>6턴</b></span></span></span></button><span class="cap"><b>선택지 · 기본</b></span></div>
+      <div class="spec"><button class="choice is-hover"><span class="no">1</span><span class="txt"><b>공영주차장을 짓는다</b><span class="fx"><span class="g r">지지 <b>+3</b><small>(+2~+4)</small><i class="err"><u style="left:70%;width:20%"></u><i style="left:80%"></i></i></span><span class="c">자금 <b>−800만</b></span><span class="c">기간 <b>6턴</b></span></span></span></button><span class="cap"><b>마우스 올림</b> · 지도에 ▲▼ 미리보기</span></div>
+    </div>
+    <div class="row">
+      <div class="spec"><button class="choice picked"><span class="no">1</span><span class="txt"><b>공영주차장을 짓는다</b><span class="fx"><span class="g r">지지 <b>+3</b><small>(+2~+4)</small><i class="err"><u style="left:70%;width:20%"></u><i style="left:80%"></i></i></span><span class="c">자금 <b>−800만</b></span></span></span><span class="stamp play" style="position:absolute;right:12px;top:50%;margin-top:-27px">결정</span></button><span class="cap"><b>고름</b> · 인주 도장 (누르면 다시 찍힘)</span></div>
+      <div class="spec"><button class="choice locked"><span class="no">2</span><span class="txt"><b>작은 공원을 만든다</b><span class="fx"><span class="g">보전 <b>+2</b></span><span class="c">자금 <b>−500만</b></span></span></span></button><span class="cap"><b>잠김</b> · 다른 선택지를 고름</span></div>
+    </div>
+  </section>
+
+  <!-- 2. 효과 칩 -->
+  <section class="group">
+    <h2>2. 효과 칩 <small>V-41 결과 숫자 · V-43 예상 범위 — 중립색만, 부호와 굵기로 구분</small></h2>
+    <div class="row big" id="chipRow">
+      <div class="spec"><span class="fx"><span class="g">지지 <b>+3</b></span></span><span class="cap"><b>얻는 것</b> · 테두리 + 굵게</span></div>
+      <div class="spec"><span class="fx"><span class="c">자금 <b>−800만</b></span></span><span class="cap"><b>대가</b> · 채움 + 보통</span></div>
+      <div class="spec"><span class="fx"><span class="g r">지지 <b>+3</b><small>(+2~+4)</small><i class="err"><u style="left:70%;width:20%"></u><i style="left:80%"></i></i></span></span><span class="cap"><b>범위 · 내 구역 ±10%</b></span></div>
+      <div class="spec"><span class="fx"><span class="g r">지지 <b>+3</b><small>(+1~+5)</small><i class="err"><u style="left:60%;width:40%"></u><i style="left:80%"></i></i></span></span><span class="cap"><b>범위 · 사단원 지역 ±15%</b></span></div>
+      <div class="spec"><span class="fx"><span class="g r">언론 <b>+1</b><small>(−1~+3)</small><i class="err"><u class="far" style="left:40%;width:40%"></u><i style="left:60%"></i></i></span></span><span class="cap"><b>범위 · 그 밖 ±30%</b> · 점선</span></div>
+      <div class="spec"><span class="fx"><span class="unk">옆 동 여론 <b>?</b><small>조사하면 보임</small></span></span><span class="cap"><b>오차가 너무 큼</b></span></div>
+      <div class="spec show-est"><span class="fx"><span class="g r"><em class="est">예상</em>지지 <b>+3</b><small>(+2~+4)</small><i class="err"><u style="left:70%;width:20%"></u><i style="left:80%"></i></i></span></span><span class="cap"><b>'예상' 켬</b> · .show-est</span></div>
+    </div>
+    <div class="note">오차 막대 눈금은 −5 ~ +5입니다. 점은 예상값, 진한 구간은 오차 폭이고, 그 밖 지역은 점선입니다. 1366 이하 화면에서는 범위 글자 <code>small</code>을 숨기고 막대만 보이며, 범위는 <code>title</code>로 보여 줍니다. 초록 · 빨강 · 금색은 쓰지 않습니다.</div>
+  </section>
+
+  <!-- 3. 진행 막대 -->
+  <section class="group">
+    <h2>3. 진행 막대 <small>.bar.gold(내 지지율) · .bar.ssok(사업) · .bar.meok(목표)</small></h2>
+    <div class="row">
+      <div class="spec"><div class="bar-row"><span>지역 지지율</span><b style="color:var(--gold-text)">34%</b></div><div class="bar gold"><i style="width:34%"></i></div><span class="cap"><b>금</b> · 내 것만</span></div>
+      <div class="spec"><div class="bar-row"><span>매봉동 공영주차장</span><span>남은 3턴</span></div><div class="bar ssok"><i style="width:62%"></i></div><span class="cap"><b>쪽</b> · 진행 중 사업</span></div>
+      <div class="spec"><div class="bar-row"><span>구청장 출마 요건</span><span>34 / 40</span></div><div class="bar meok"><i style="width:85%"></i></div><span class="cap"><b>먹</b> · 목표 진행도</span></div>
+      <div class="spec"><div class="bar-row"><span>새 사업</span><span>착공 전</span></div><div class="bar ssok"><i style="width:0"></i></div><span class="cap"><b>0%</b> · 빈 막대</span></div>
+    </div>
+  </section>
+
+  <!-- 4. 접이식 목록 머리 -->
+  <section class="group">
+    <h2>4. 접이식 목록 머리 · 패널 머리 띠 <small>.sec-head · .panel-top</small></h2>
+    <div class="row">
+      <div class="spec"><div class="secbox"><div class="panel-top">진행</div>
+        <button class="sec-head open"><span class="caret">▶</span>목표<span class="count">1</span></button>
+        <button class="sec-head"><span class="caret">▶</span>진행 중 사업<span class="count">2</span></button>
+        <button class="sec-head is-hover"><span class="caret">▶</span>안건 · 법안<span class="count new">2</span></button>
+        <button class="sec-head"><span class="caret">▶</span>측근 · 사단<span class="count">3</span></button></div>
+        <span class="cap"><b>열림</b>(▶ 90° 회전) · <b>닫힘</b> · <b>마우스 올림</b> · <b>새 항목</b>(먹 배지)</span></div>
+    </div>
+  </section>
+
+  <!-- 5. 이름 카드 · 말풍선 -->
+  <section class="group">
+    <h2>5. 이름 카드 · 측근 카드 · 말풍선</h2>
+    <div class="row">
+      <div class="spec"><div class="me">
+        <svg class="portrait" viewBox="0 0 84 96"><rect width="84" height="96" fill="#F4EFE6"/><circle cx="42" cy="37" r="17" fill="#2B2A27"/><path d="M10 96c2-22 15-34 32-34s30 12 32 34z" fill="#2B2A27"/><path d="M37 63l5 12 5-12" fill="#F4EFE6"/><circle cx="58" cy="76" r="3" fill="#C9962B"/></svg>
+        <div class="who"><div class="name">한서진</div><div class="seat">가람구의회 의원 · 새솔·매봉 선거구</div>
+          <div class="ladder"><i class="now"></i><i></i><i></i><i></i><em>구의원 → 대통령</em></div>
+          <div class="bar-label"><span>지역 지지율</span><b>34%</b></div><div class="bar gold"><i style="width:34%"></i></div></div></div>
+        <span class="cap"><b>내 캐릭터 카드</b> · 위 먹 띠 4px · 승진 사다리 점 4개(지금 = 금)</span></div>
+      <div class="spec">
+        <div class="aide-card"><svg class="face" viewBox="0 0 36 36"><circle cx="18" cy="18" r="18" fill="#EAE2D3"/><circle cx="18" cy="14.5" r="6.5" fill="#6B665D"/><path d="M6 33c2-7 6.5-10 12-10s10 3 12 10" fill="#6B665D"/></svg><div><b>박 보좌관</b><span>정책</span></div><span class="loyal">●●●○</span></div>
+        <div class="aide-card"><svg class="face" viewBox="0 0 36 36"><circle cx="18" cy="18" r="18" fill="#EAE2D3"/><circle cx="18" cy="14.5" r="6.5" fill="#6B665D"/><path d="M6 33c2-7 6.5-10 12-10s10 3 12 10" fill="#6B665D"/></svg><div><b>윤 통장</b><span>새솔동 · 조직</span></div><span class="loyal">●●●●</span></div>
+        <span class="cap"><b>측근 카드</b> · 충성도 점 4칸</span></div>
+      <div class="spec"><div class="aide"><svg class="face" viewBox="0 0 36 36"><circle cx="18" cy="18" r="18" fill="#EAE2D3"/><circle cx="18" cy="14.5" r="6.5" fill="#6B665D"/><path d="M6 33c2-7 6.5-10 12-10s10 3 12 10" fill="#6B665D"/></svg><div class="bubble"><b>박 보좌관</b>다음 선거 표는 주차장 쪽이 많습니다. 다만 공원은 지역 신문이 좋아할 겁니다.</div></div>
+        <span class="cap"><b>측근 말풍선</b> · 한지 바탕 · 왼쪽 위 모서리만 각짐</span></div>
+    </div>
+  </section>
+
+  <!-- 6. 도장 · 지도 표시 -->
+  <section class="group">
+    <h2>6. 인주 도장 · 지도 위 표시 <small>주홍은 도장 · 민원 · 현수막 강조에만</small></h2>
+    <div class="row">
+      <div class="spec"><span class="stamp play" id="st1">결정</span><span class="cap"><b>결정 도장</b> · 겹원 · −12° · 누르면 찍힘</span></div>
+      <div class="spec"><span class="stamp play" id="st2">제출</span><span class="cap"><b>의제 제출</b></span></div>
+      <div class="spec"><span class="age">3턴 전</span><span class="cap"><b>날짜 도장</b> · 먹 (주홍 아님)</span></div>
+      <div class="spec dark"><span class="logo">정</span></div>
+      <div class="spec"><svg width="380" height="96" viewBox="0 0 380 96" class="mapbox">
+        <g transform="translate(10,4)"><rect x="0" y="0" width="5" height="88" rx="2" fill="#8C877E"/><rect x="355" y="0" width="5" height="88" rx="2" fill="#8C877E"/>
+        <path d="M5 14 L18 22 M5 62 L18 54 M355 14 L342 22 M355 62 L342 54" stroke="#8C877E" stroke-width="1.2"/>
+        <rect x="18" y="18" width="324" height="46" fill="#fff" stroke="#CFC8BB"/>
+        <text x="180" y="47" text-anchor="middle" font-family="Paperlogy, Noto Sans KR, sans-serif" font-weight="700" font-size="20" fill="#2B2A27">새솔동 <tspan fill="#C8402F">주차난</tspan>, 이번엔 해결합시다!</text>
+        <text x="180" y="82" text-anchor="middle" font-family="Paperlogy, Noto Sans KR, sans-serif" font-size="12" fill="#6B665D">― 새솔동 주민자치회</text></g></svg>
+        <span class="cap"><b>거리 현수막</b> · 흰 천 + 전봇대 두 개 · 핵심어 한 단어만 주홍</span></div>
+    </div>
+    <div class="row">
+      <div class="spec"><svg width="150" height="80" viewBox="0 0 150 80" class="mapbox">
+        <polygon points="10,10 140,6 146,74 6,70" fill="#FAF8F4" stroke="#C4BDB0"/>
+        <polygon points="10,10 140,6 146,74 6,70" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="10"/>
+        <polygon points="10,10 140,6 146,74 6,70" fill="none" stroke="#C9962B" stroke-width="4.5"/></svg>
+        <span class="cap"><b>내 선거구</b> · 흰 후광 10 + 금 4.5</span></div>
+      <div class="spec"><svg width="70" height="80" viewBox="-35 -40 70 80" class="mapbox"><circle r="13" fill="#2F4A6D" stroke="#fff" stroke-width="2.5"/><text y="4" text-anchor="middle" fill="#fff" font-weight="700" font-size="12" font-family="sans-serif">P</text></svg><span class="cap"><b>사업 핀</b> · 쪽</span></div>
+      <div class="spec"><svg width="70" height="80" viewBox="-35 -40 70 80" class="mapbox"><circle r="21" fill="none" stroke="#2B2A27" stroke-width="2" opacity=".5"/><circle r="15" fill="#2B2A27" stroke="#fff" stroke-width="3"/><text y="6" text-anchor="middle" fill="#fff" font-weight="900" font-size="17" font-family="sans-serif">!</text></svg><span class="cap"><b>사건 표시</b> · 누르면 기사</span></div>
+      <div class="spec"><svg width="220" height="80" viewBox="0 0 220 80" class="mapbox">
+        <defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="rgba(255,255,255,.35)"/><line x1="0" y1="0" x2="0" y2="8" stroke="#6B665D" stroke-width="2.2"/></pattern></defs>
+        <polygon points="12,12 100,8 104,70 8,66" fill="#F7F5F0" stroke="#2B2A27" stroke-width="3.5"/><text x="56" y="46" text-anchor="middle" font-weight="700" font-size="16" fill="#2B2A27" font-family="sans-serif">▲</text>
+        <polygon points="116,10 208,12 212,68 112,70" fill="url(#hatch)" stroke="#6B665D" stroke-width="1.5"/><text x="162" y="46" text-anchor="middle" font-weight="700" font-size="16" fill="#2B2A27" font-family="sans-serif" stroke="#fff" stroke-width="3" paint-order="stroke">▼</text></svg>
+        <span class="cap"><b>미리보기</b> · 오를 동(먹 테두리 ▲) · 내릴 동(빗금 ▼)</span></div>
+    </div>
+  </section>
+
+  <!-- 7. 지도 모드 · 메뉴 띠 · 위치 경로 -->
+  <section class="group">
+    <h2>7. 지도 모드 · 메뉴 띠 · 위치 경로</h2>
+    <div class="row">
+      <div class="spec"><div class="modes col">
+        <button class="on"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/></svg>기본</button>
+        <button class="is-hover"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>여론</button>
+        <button><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/></svg>인구</button>
+        <button><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>사단</button></div>
+        <span class="cap"><b>지도 모드 · 글자형</b> · 선택 / 올림 / 기본</span></div>
+      <div class="spec"><div class="modes col icon">
+        <button class="on" title="기본"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/></svg>기본</button>
+        <button title="여론"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>여론</button>
+        <button title="인구"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/></svg>인구</button>
+        <button title="사단"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>사단</button></div>
+        <span class="cap"><b>아이콘형</b> · 1366 이하</span></div>
+      <div class="spec"><div class="rail">
+        <a class="on"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></a>
+        <a class="is-hover"><svg viewBox="0 0 24 24"><path d="M5 5h14M5 12h14M5 19h9"/><circle cx="19" cy="19" r="2"/></svg><span class="num">5</span></a>
+        <a><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 15h7M9 18h4"/></svg><i class="dot"></i></a>
+        <a><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/></svg><span class="num inju">3</span></a>
+      </div><span class="tip">진행 (목표 · 사업 · 안건)</span>
+        <span class="cap"><b>메뉴 띠</b> · 선택(금 막대) / 올림 + 이름 풍선 / 새 알림 점 / 숫자 배지 / 민원 배지(주홍)</span></div>
+    </div>
+    <div class="row">
+      <div class="spec"><span class="crumb">대한민국<span class="sep">›</span>가람시<span class="sep">›</span>가람구<span class="sep">›</span><b>새솔·매봉 선거구</b></span><span class="cap"><b>위치 경로</b> · 승진하면 단계가 줄어듦</span></div>
+      <div class="spec"><span class="pv-note">미리보기 · 공영주차장 — ▲ 오를 동 4 · ▼ 내릴 동 2</span><span class="cap"><b>미리보기 안내</b></span></div>
+    </div>
+  </section>
+
+  <!-- 8. 알림 -->
+  <section class="group">
+    <h2>8. 민원 · 알림</h2>
+    <div class="row">
+      <div class="spec"><div class="toast"><div class="d">!</div><div><b>새 민원 · 갈월동</b>가로등 고장 신고가 들어왔습니다.</div></div><span class="cap"><b>새 민원 알림</b> · 오른쪽 아래 약 5초</span></div>
+      <div class="spec"><div class="minwon"><div class="d">3</div><div><b>민원 3건</b> · 새 알림 1<br>갈월동 가로등 고장 신고가 들어왔습니다</div></div><span class="cap"><b>민원 카드</b> · 진행 서랍 아래</span></div>
+    </div>
+  </section>
+
+  <!-- 9. 의제 카드 -->
+  <section class="group">
+    <h2>9. 의제 카드 <small>손패 최대 3장 · 매 턴 1장 보충 · 턴당 1장 · 내면 잠김</small></h2>
+    <div class="row" id="cards"></div>
+    <div class="note">묵을수록 종이가 누렇게 바래고(보통 #FBF8F2 → 묵음 #EFE4C8), 모서리가 접히고, '○턴 전' 날짜 도장이 찍히고, 효과 숫자가 줄어듭니다(<s>+3</s> +2↓). 새 카드는 흰 종이에 '새' 표시가 붙습니다. 카드를 누르면 '제출' 도장이 찍히고 나머지 카드는 잠깁니다.</div>
+  </section>
+</div>
+
+<script>
+// ===== 의제 카드 상태 견본 만들기 =====
+(function () {
+  const icoShop = '<path d="M4 10h16l-1.5-5h-13zM5 10v9h14v-9M9 19v-5h6v5"/><path d="M4 10c0 1.5 1.3 2.5 2.7 2.5S9.3 11.5 9.3 10c0 1.5 1.2 2.5 2.7 2.5s2.7-1 2.7-2.5c0 1.5 1.2 2.5 2.6 2.5S20 11.5 20 10"/>';
+  const icoCool = '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9 4.5l3 2 3-2M9 19.5l3-2 3 2"/>';
+  const icoCctv = '<path d="M3 7l12-3 1.5 5-12 3zM10 11l1 4H6M6 13v6M15 8l5 2-1 3-4-1"/>';
+  const pct = v => (v + 5) * 10;                                  // 오차 막대 눈금 −5 ~ +5
+  const bar = (lo, hi, v) => `<i class="err"><u style="left:${pct(lo)}%;width:${pct(hi) - pct(lo)}%"></u><i style="left:${pct(v)}%"></i></i>`;
+  // [상태 이름, 클래스, 분류, 이름, 설명, 효과 칩, 비용, 그림, 덧붙일 것]
+  const S = [
+    ['새', 'fresh', '안전', '골목 CCTV 확충', '어두운 골목 12곳에 CCTV를 답니다.', `<span class="g">민심 <b>+1</b>${bar(0, 2, 1)}</span>`, '자금 −200만', icoCctv, ''],
+    ['보통', '', '복지', '경로당 냉방 지원', '여름 전 경로당 에어컨을 고쳐 줍니다.', `<span class="g">지지 <b>+1</b>${bar(1, 2, 1.5)}</span>`, '자금 −150만', icoCool, ''],
+    ['보통 · 들어 올림', 'lift', '복지', '경로당 냉방 지원', '여름 전 경로당 에어컨을 고쳐 줍니다.', `<span class="g">지지 <b>+1</b>${bar(1, 2, 1.5)}</span>`, '자금 −150만', icoCool, ''],
+    ['묵음 (3턴 전)', 'aged', '경제', '골목상권 상품권', '시장 · 골목 가게에서 쓰는 지역 상품권을 찍습니다.', `<span class="g"><s>+3</s>지지 <b>+2</b><span class="down">↓</span>${bar(1, 3, 2)}</span>`, '자금 −300만', icoShop, '<span class="age">3턴 전</span>'],
+    ['제출', 'played', '복지', '경로당 냉방 지원', '여름 전 경로당 에어컨을 고쳐 줍니다.', `<span class="g">지지 <b>+1</b>${bar(1, 2, 1.5)}</span>`, '자금 −150만', icoCool, '<span class="stamp">제출</span>'],
+    ['잠김', 'locked', '경제', '골목상권 상품권', '시장 · 골목 가게에서 쓰는 지역 상품권을 찍습니다.', `<span class="g">지지 <b>+2</b>${bar(1, 3, 2)}</span>`, '자금 −300만', icoShop, ''],
+    ['못 냄 (자금 부족)', 'off', '주거', '청년 월세 지원', '구 조례로 청년 월세 일부를 보탭니다.', `<span class="g">지지 <b>+3</b>${bar(2, 4, 3)}</span>`, '자금 −900만', '<path d="M4 11l8-6 8 6M6 10v9h12v-9M10 19v-5h4v5"/>', ''],
+  ];
+  document.getElementById('cards').innerHTML = S.map(([lab, cls, cat, name, desc, gain, cost, ico, extra]) =>
+    `<div class="spec"><div class="card ${cls}">
+      <div class="ct"><b>${cat}</b>${cls === 'fresh' ? '<span class="tag-new">새</span>' : '<span>의제</span>'}</div>${extra}
+      <div class="art"><svg viewBox="0 0 24 24">${ico}</svg></div><div class="cn">${name}</div><div class="cd">${desc}</div>
+      <div class="cc">${gain}<span>${cost}</span></div></div><span class="cap"><b>${lab}</b></span></div>`).join('');
+})();
+// 도장 다시 찍기 (누르면 애니메이션 재생)
+document.querySelectorAll('.stamp.play, .choice.picked').forEach(el => el.addEventListener('click', () => {
+  const st = el.classList.contains('stamp') ? el : el.querySelector('.stamp');
+  st.classList.remove('play'); void st.offsetWidth; st.classList.add('play');
+}));
+</script>
+</body>
+</html>

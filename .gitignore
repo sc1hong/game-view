@@ -1,0 +1,14 @@
+# npm으로 받은 라이브러리 폴더 (용량이 커서 올리지 않음, npm install로 다시 받을 수 있음)
+node_modules/
+# 빌드 결과물 (npm run build로 다시 만들 수 있음)
+dist/
+# PowerPoint · Word가 파일을 열어 둘 때 만드는 임시 잠금 파일
+~$*
+# 참고 PPT (게임 스크린샷이 들어 있어 공개 저장소에 올리지 않음, 로컬에만 보관)
+docs/research/slides/*.pptx
+# 지도 원본 데이터 (용량이 큼, scripts/build-map.mjs 안내대로 다시 받을 수 있음)
+data-raw/
+
+# API 키 (공개 저장소에 올리면 안 됨) — 예시는 .env.example
+.env
+.env.local

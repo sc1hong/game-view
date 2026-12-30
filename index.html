@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- 웹 프로토타입의 첫 화면 (브라우저가 가장 먼저 여는 파일) -->
+<!-- 화면 배치: 기본 레이아웃 4열 (V-34) = 메뉴 띠 | 왼쪽(캐릭터 + 결정) | 지도 | 오른쪽(진행 패널), 위에 지표 띠 -->
+<html lang="ko">
+  <head>
+    <!-- 한글이 깨지지 않게 문자 인코딩 지정 -->
+    <meta charset="UTF-8" />
+    <!-- 휴대폰 화면 폭에 맞게 표시 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 브라우저 탭에 보이는 제목 -->
+    <title>정치 지도 프로토타입</title>
+    <!-- 임시 글꼴 (시안과 같음): 제목 = Noto Serif KR(조선신명조 대신), 본문 = Noto Sans KR(Paperlogy 대신). 무료 · 디자인 확정 후 교체 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <!-- 화면 전체를 감싸는 격자 -->
+    <div id="app">
+      <!-- 맨 왼쪽: 세로 아이콘 메뉴 띠 (view/menu.ts가 채움) -->
+      <nav id="menu"></nav>
+      <!-- 위: 지표 · 날짜 · 다음 턴 버튼 (view/topbar.ts가 채움) -->
+      <header id="topbar"></header>
+      <!-- 왼쪽: 내 캐릭터 카드 + 결정 패널 (view/leftpanel.ts가 채움) -->
+      <aside id="left">
+        <section id="character"></section>
+        <!-- 내 지역 한눈에 (V-61: 올해의 과제 · 지역 핵심 · 이번 분기 할 일, view/glance.ts) -->
+        <section id="glance"></section>
+        <!-- 결재 창 = 검토 카드 (V-58: 할 일을 누르면 패널 오른쪽에 뜸, view/leftpanel.ts) -->
+        <section id="decision"></section>
+        <!-- 지역 현황 서랍 (V-46: 메뉴 '현'을 누르면 캐릭터 · 결재 안건 자리를 대신함) -->
+        <section id="region"></section>
+      </aside>
+      <!-- 가운데: 지도 + 지도 아래 모드 버튼 -->
+      <main id="center">
+        <!-- 지도가 그려질 자리 (view/map.ts가 채움) -->
+        <div id="map"></div>
+        <!-- 위치 경로 (지도 왼쪽 위: 대한민국 › 시도 › 시군구) -->
+        <div id="crumb"></div>
+        <!-- 지도만 보기 (V-59 · G-62 ①: 패널을 접고 지도 + '내 성과' 층, M 키) -->
+        <button id="maponly" title="지도만 보기 (M) — 패널을 접고 내 결정이 바꾼 곳을 금 고리로">지도만 <kbd>M</kbd></button>
+        <!-- 의제 카드 손패 (지도 아래쪽에 펼쳐짐, view/cardhand.ts가 채움) -->
+        <div id="hand"></div>
+        <!-- 지도 위에 떠 있는 선택 정보 상자 (시군구를 클릭하면 보임) -->
+        <div id="selection"></div>
+        <!-- 입지 분석 창 (V-60 · G-66: 시설 위치를 고를 때 지도 오른쪽, view/siting.ts) -->
+        <div id="sitepanel"></div>
+        <!-- 지도 모드 버튼 줄 (view/menu.ts가 채움) -->
+        <div id="map-modes"></div>
+        <!-- 알림이 잠깐 떴다 사라지는 자리 (view/toast.ts가 채움) -->
+        <div id="toasts"></div>
+        <!-- 민원 알림 자리 (오른쪽 아래 구석, V-42) -->
+        <div id="notice"></div>
+      </main>
+      <!-- 오른쪽: 진행 서랍 (V-42: 평소엔 숨김, 메뉴 '진'으로 열면 지도 위에 겹쳐 뜸. view/progresspanel.ts가 채움) -->
+      <aside id="right"></aside>
+    </div>
+    <!-- 프로그램 시작 파일 불러오기 -->
+    <script type="module" src="/view/main.ts"></script>
+  </body>
+</html>
